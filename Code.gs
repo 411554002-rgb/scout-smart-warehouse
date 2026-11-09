@@ -3,16 +3,16 @@
  * 童軍庫房智慧雲端管家系統 (Scout Smart Warehouse & Asset Management)
  * 期末專題：前端 (LINE Client) + 後端 (GAS Webhook Engine) + 資料庫 (Google Sheets)
  * 
- * 核心功能與升級：
- * 1. ⚡ 即時性大幅提升：加入 LINE 官方「正在輸入中 (Loading Animation)」特效，即時反饋
+ * 核心功能：
+ * 1. ⚡ 即時性體驗：支援 LINE 官方「正在輸入中 (Loading Animation)」特效
  * 2. 🎯 一開始即附帶快捷鍵：好友加入 (Follow) 與任何問候，第一時間主動彈出 Quick Reply
  * 3. 📦 完整分區捷徑：A區 (五金)、B區 (露營)、C區 (餐廚)、D區 (工藝耗材) 全面到齊
- * 4. 🛡️ 缺貨清單精準重寫：修復欄位型態誤判，只列出可用數為 0 或狀態為「已全數借出/借完」的器材
+ * 4. 🛡️ 缺貨清單精準過濾：
+ *    - 解決第 1 列被當作資料印出「`編號` 名稱」的錯誤 (從 r = 1 開始檢查，並跳過標題)
+ *    - 解決「未建檔數量」的器材 (如麻繩、竹子) 被誤報為缺貨的錯誤
+ *    - 嚴格只列出【真正被借光】的器材 (借完 / 已全數借出 / 借出數 >= 總量)
  * 5. 🔄 雙向閉環：自然語言查庫存、即時借還扣帳、防呆警報、自動登記人員與時間
  * 6. 🧠 Gemini AI 露營與童軍技能顧問
- * 
- * 安全提醒：
- * - LINE_CHANNEL_ACCESS_TOKEN、GEMINI_API_KEY 請配置於「專案設定 ➔ 指令碼屬性」
  * =============================================================================
  */
 
@@ -256,11 +256,11 @@ function searchInventory(keyword) {
   let nameCol = 2;     // Col 2: 名稱
   let totalCol = 3;    // Col 3: 數量 (總量)
   let unitCol = 4;     // Col 4: 單位
-  let lentCol = 5;     // Col 5: 借出數 (自建動態欄位)
+  let lentCol = 5;     // Col 5: 借出數
   let availCol = 6;    // Col 6: 可用數
-  let statusCol = 7;   // Col 7: 備註/狀態 (如: 借完, 正常)
+  let statusCol = 7;   // Col 7: 狀態 (例如: 借完, 正常)
 
-  // 檢查第 1 列是否有名稱標題
+  // 動態檢查第 1 列欄位索引
   const header = data[0];
   for (let c = 0; c < header.length; c++) {
     const title = (header[c] || "").toString().trim();
@@ -278,20 +278,24 @@ function searchInventory(keyword) {
     const loc = (row[locCol] || "").toString().trim();
     const name = (row[nameCol] || "").toString().trim();
     if (!name && !loc) continue;
+    if (name === "名稱" || loc === "編號") continue; // 排除標題列
 
     // 比對櫃位或器材名稱
     if (loc.toUpperCase().indexOf(normKey) !== -1 || name.toUpperCase().indexOf(normKey) !== -1) {
-      let total = parseFloat(row[totalCol]);
-      if (isNaN(total)) total = 1;
+      let rawTotal = row[totalCol];
+      let total = 1;
+      if (rawTotal !== "" && !isNaN(parseFloat(rawTotal))) {
+        total = parseFloat(rawTotal);
+      }
 
-      // 借出數精準讀取 (過濾 False 或字串)
+      // 借出數讀取
       let rawLent = row[lentCol];
       let lent = 0;
       if (rawLent !== null && rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) {
         lent = parseFloat(rawLent);
       }
 
-      // 可用數精準讀取
+      // 可用數讀取
       let rawAvail = row[availCol];
       let available;
       if (rawAvail !== null && rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
@@ -302,10 +306,10 @@ function searchInventory(keyword) {
 
       let unit = (row[unitCol] && typeof row[unitCol] === "string" && row[unitCol].trim()) ? row[unitCol].trim() : "個";
       
-      // 狀態判斷：檢查 Col 7 備註
+      // 狀態判斷
       let statusStr = (row[statusCol] || "").toString().trim();
       let status = "🟢 正常";
-      if (available <= 0 || statusStr.indexOf("借完") !== -1 || statusStr.indexOf("已全數借出") !== -1 || statusStr.indexOf("已拿走") !== -1) {
+      if (available <= 0 || statusStr.indexOf("借完") !== -1 || statusStr.indexOf("已全數借出") !== -1) {
         status = "🔴 已全數借出";
       } else if (statusStr.indexOf("待修") !== -1) {
         status = "🟡 待修中";
@@ -404,12 +408,12 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
   }
 
   // 寫入試算表對應欄位
-  // Col 6 (Col F): 借出數
+  // Col 6 (F欄): 借出數
   sheet.getRange(rowIdx, item.lentCol + 1).setValue(newLent);
-  // Col 7 (Col G): 可用數
+  // Col 7 (G欄): 可用數
   sheet.getRange(rowIdx, item.availCol + 1).setValue(newAvail);
   
-  // Col 8 (Col H): 狀態文字
+  // Col 8 (H欄): 狀態文字
   const newStatus = (newAvail <= 0) ? "🔴 已全數借出" : "🟢 正常";
   sheet.getRange(rowIdx, item.statusCol + 1).setValue(newStatus);
 
@@ -444,7 +448,7 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
 }
 
 /**
- * 統計全數借出清單 (已修正：絕不把正常在庫物品誤判為缺貨！)
+ * 統計全數借出清單 (已精準重構：排除標題、排除未標數量品項，只抓真正被借光的裝備)
  */
 function getOutOfStockSummary() {
   const sheet = getInventorySheet();
@@ -458,49 +462,47 @@ function getOutOfStockSummary() {
     const name = (row[2] || "").toString().trim();
     if (!name && !loc) continue;
 
-    let total = parseFloat(row[3]);
-    if (isNaN(total)) total = 0;
+    // 排除標題列或無效字樣
+    if (name === "名稱" || loc === "編號") continue;
 
-    // 檢查借出數與可用數
-    let rawLent = row[5];
-    let lent = (rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) ? parseFloat(rawLent) : 0;
+    const rawTotal = (row[3] || "").toString().trim();
+    const statusColVal = (row[7] || "").toString().trim();
 
-    let rawAvail = row[6];
-    let avail;
-    if (rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
-      avail = parseFloat(rawAvail);
-    } else {
-      avail = Math.max(0, total - lent);
-    }
-
-    let statusColVal = (row[7] || "").toString().trim();
-
-    // ⭐️ 嚴格缺貨定義：
-    // 1. 備註明確寫著「借完」或「已拿走」
-    // 2. 狀態標記為「已全數借出」
-    // 3. 可用數確實為 0 且總量大於 0
-    // 4. 總量本身就為 0
-    let isOutOfStock = false;
-    if (statusColVal.indexOf("借完") !== -1 || statusColVal.indexOf("已全數借出") !== -1 || statusColVal.indexOf("已拿走") !== -1) {
-      isOutOfStock = true;
-    } else if (avail === 0 && total > 0 && lent >= total) {
-      isOutOfStock = true;
-    } else if (total === 0 && name) {
-      isOutOfStock = true;
-    }
-
-    if (isOutOfStock) {
+    // 1. 若備註明確寫著「借完」或「已全數借出」
+    if (statusColVal.indexOf("借完") !== -1 || statusColVal.indexOf("已全數借出") !== -1) {
       outList.push(`• \`${loc}\` ${name}`);
+      continue;
+    }
+
+    // 2. 檢查可用數與借出數 (必須是有建檔總數量的器材)
+    if (rawTotal !== "" && !isNaN(parseFloat(rawTotal))) {
+      const total = parseFloat(rawTotal);
+      if (total > 0) {
+        const rawAvail = row[6];
+        const rawLent = row[5];
+        
+        let avail = -1;
+        if (rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
+          avail = parseFloat(rawAvail);
+        } else if (rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) {
+          avail = Math.max(0, total - parseFloat(rawLent));
+        }
+
+        // 只有明確被借到 0 的才算缺貨
+        if (avail === 0) {
+          outList.push(`• \`${loc}\` ${name}`);
+        }
+      }
     }
   }
 
   if (outList.length === 0) {
-    return "🟢 **太棒了！目前庫房所有童軍器材皆在庫存中，沒有缺貨！**";
+    return "🟢 **太棒了！目前庫房所有童軍器材皆在庫存中，沒有被借光的器材！**";
   }
 
   return `🔴 **【目前全數借出 / 缺貨器材】(共 ${outList.length} 項)**\n\n` +
-         outList.slice(0, 20).join("\n") +
-         (outList.length > 20 ? `\n\n*(其餘 ${outList.length - 20} 項已省略)*` : "");
+         outList.slice(0, 25).join("\n") +
+         (outList.length > 25 ? `\n\n*(其餘 ${outList.length - 25} 項已省略)*` : "");
 }
 
 /**
@@ -518,6 +520,7 @@ function getAllInventorySummary() {
     const loc = (data[r][1] || "").toString().trim();
     const name = (data[r][2] || "").toString().trim();
     if (!name && !loc) continue;
+    if (name === "名稱" || loc === "編號") continue;
 
     totalItems++;
     const firstChar = loc.charAt(0).toUpperCase();
@@ -553,7 +556,7 @@ function getZoneInventory(zoneChar) {
   for (let r = 1; r < data.length; r++) {
     const loc = (data[r][1] || "").toString().trim().toUpperCase();
     const name = (data[r][2] || "").toString().trim();
-    if (!name) continue;
+    if (!name || name === "名稱") continue;
 
     if (loc.startsWith(zoneChar)) {
       let qty = data[r][3] || 1;
