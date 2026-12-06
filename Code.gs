@@ -1,32 +1,29 @@
 /**
  * =============================================================================
- * 童軍庫房智慧雲端管家系統 (Scout Smart Warehouse & Asset Management)
- * 期末專題：前端 (LINE Client) + 後端 (GAS Webhook Engine) + 資料庫 (Google Sheets)
+ * 童軍庫房智慧雲端管家系統 (Scout Smart Warehouse & Asset Management System)
+ * 期末專題完整架構：
+ *   - 前端 (Frontend) ：Web 管理儀表板 (GitHub Pages) + LINE Bot 互動介面 (Flex Message)
+ *   - 後端 (Backend)  ：Google Apps Script (GAS) Webhook & RESTful JSON API
+ *   - 資料庫 (Database)：Google Sheets 雲端試算表 (庫存主表 + 借還紀錄流水帳)
  * 
- * 核心功能：
- * 1. ⚡ 即時性體驗：支援 LINE 官方「正在輸入中 (Loading Animation)」特效
- * 2. 🎯 一開始即附帶快捷鍵：好友加入 (Follow) 與任何問候，第一時間主動彈出 Quick Reply
- * 3. 📦 完整分區捷徑：A區 (五金)、B區 (露營)、C區 (餐廚)、D區 (工藝耗材) 全面到齊
- * 4. 🛡️ 缺貨清單精準過濾：
- *    - 解決第 1 列被當作資料印出「`編號` 名稱」的錯誤 (從 r = 1 開始檢查，並跳過標題)
- *    - 解決「未建檔數量」的器材 (如麻繩、竹子) 被誤報為缺貨的錯誤
- *    - 嚴格只列出【真正被借光】的器材 (借完 / 已全數借出 / 借出數 >= 總量)
- * 5. 🔄 雙向閉環：自然語言查庫存、即時借還扣帳、防呆警報、自動登記人員與時間
- * 6. 🧠 Gemini AI 露營與童軍技能顧問
+ * 安全規範：
+ *   - 嚴禁將金鑰、Token、/exec 網址寫死於程式碼中！
+ *   - 請於 Apps Script「專案設定 ➔ 指令碼屬性」配置：
+ *     1. LINE_CHANNEL_ACCESS_TOKEN : LINE Messaging API 長效 Token
+ *     2. GEMINI_API_KEY            : Google AI Studio Gemini API Key
+ *     3. SPREADSHEET_ID            : Google 試算表 ID
  * =============================================================================
  */
 
-// 讀取環境變數
 const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
 const LINE_CHANNEL_ACCESS_TOKEN = SCRIPT_PROPERTIES.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
 const GEMINI_API_KEY = SCRIPT_PROPERTIES.getProperty("GEMINI_API_KEY");
 const TARGET_SPREADSHEET_ID = SCRIPT_PROPERTIES.getProperty("SPREADSHEET_ID") || "1narSASC-lVSBgzPSDh_T18MuwizGU7UtDv_GOXfzT4M";
 
-// 可用 Gemini 備援模型
-const CANDIDATE_MODELS = ["gemini-1.5-flash", "gemini-2.0-flash"];
+const CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
 
 /**
- * 取得目標試算表
+ * 取得目標試算表物件
  */
 function getTargetSpreadsheet() {
   if (TARGET_SPREADSHEET_ID) {
@@ -40,7 +37,7 @@ function getTargetSpreadsheet() {
 }
 
 /**
- * 取得庫存主工作表
+ * 取得庫存主工作表（自動跳過紀錄表）
  */
 function getInventorySheet() {
   const ss = getTargetSpreadsheet();
@@ -55,7 +52,7 @@ function getInventorySheet() {
 }
 
 /**
- * 取得借還紀錄工作表
+ * 取得或建立「借還紀錄」工作表
  */
 function getLogSheet() {
   const ss = getTargetSpreadsheet();
@@ -72,14 +69,73 @@ function getLogSheet() {
 }
 
 /**
- * GET 請求健康檢查
+ * 統一包裝 JSON / JSONP 回應 (支援 Web 前端跨域呼叫)
  */
-function doGet(e) {
-  return ContentService.createTextOutput("童軍倉庫雲端管理 API 運作中 (Ready)！");
+function createApiResponse(obj, callbackName) {
+  const jsonStr = JSON.stringify(obj);
+  if (callbackName && /^[A-Za-z0-9_$.]+$/.test(callbackName)) {
+    return ContentService.createTextOutput(`${callbackName}(${jsonStr});`)
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
- * POST 請求處理 (LINE Webhook 入口)
+ * GET 請求處理：健康檢查 + Web Dashboard REST API
+ * 支援 action：
+ *   - inventory : 取得所有器材清單與統計
+ *   - logs      : 取得最新借還紀錄
+ *   - mylogs    : 取得指定使用者的未歸還清單
+ *   - query     : 關鍵字搜尋 (?action=query&keyword=虎頭鉗)
+ *   - borrow    : 借出 (?action=borrow&keyword=...&qty=1&user=...)
+ *   - return    : 歸還 (?action=return&keyword=...&qty=1&user=...)
+ *   - ask       : 詢問 Gemini AI (?action=ask&q=...&user=...)
+ */
+function doGet(e) {
+  if (!e || !e.parameter || !e.parameter.action) {
+    return ContentService.createTextOutput("童軍庫房智慧雲端管理 API 運作中 (Ready)！");
+  }
+
+  const action = e.parameter.action;
+  const callback = e.parameter.callback || "";
+  const keyword = (e.parameter.keyword || e.parameter.code || e.parameter.item || "").trim();
+  const user = (e.parameter.user || "網頁端使用者").trim();
+  const qty = Math.max(1, parseInt(e.parameter.qty || "1", 10) || 1);
+
+  try {
+    if (action === "inventory") {
+      return createApiResponse(getAllInventoryData(), callback);
+    }
+    if (action === "logs") {
+      return createApiResponse(getRecentLogs(50), callback);
+    }
+    if (action === "mylogs") {
+      return createApiResponse({ success: true, user: user, items: getUserBorrowedItems(user) }, callback);
+    }
+    if (action === "query" && keyword) {
+      return createApiResponse(searchInventory(keyword), callback);
+    }
+    if (action === "borrow" && keyword) {
+      return createApiResponse(handleInventoryChange(keyword, true, qty, user), callback);
+    }
+    if (action === "return" && keyword) {
+      return createApiResponse(handleInventoryChange(keyword, false, qty, user), callback);
+    }
+    if (action === "ask") {
+      const q = (e.parameter.q || "").trim();
+      const reply = askGeminiWithContext("", user, q || "你好");
+      return createApiResponse({ success: true, reply: reply }, callback);
+    }
+
+    return createApiResponse({ success: false, message: "未知的 action 參數" }, callback);
+  } catch (err) {
+    return createApiResponse({ success: false, message: err.toString() }, callback);
+  }
+}
+
+/**
+ * POST 請求處理：LINE Messaging API Webhook + Web 前端 POST API
  */
 function doPost(e) {
   try {
@@ -94,6 +150,25 @@ function doPost(e) {
       return ContentService.createTextOutput("OK");
     }
 
+    // 1. Web 前端系統 POST API
+    if (postData.source === "WEB_DASHBOARD") {
+      const act = postData.action;
+      const kw = (postData.keyword || "").trim();
+      const qty = Math.max(1, parseInt(postData.qty || "1", 10) || 1);
+      const user = (postData.user || "網頁端使用者").trim();
+
+      if (act === "borrow") {
+        return createApiResponse(handleInventoryChange(kw, true, qty, user));
+      } else if (act === "return") {
+        return createApiResponse(handleInventoryChange(kw, false, qty, user));
+      } else if (act === "ask") {
+        const reply = askGeminiWithContext("", user, postData.question || "");
+        return createApiResponse({ success: true, reply: reply });
+      }
+      return createApiResponse({ success: false, message: "未知操作" });
+    }
+
+    // 2. LINE Messaging API Webhook
     const events = postData.events;
     if (!events || events.length === 0) {
       return ContentService.createTextOutput("OK");
@@ -104,29 +179,23 @@ function doPost(e) {
       const replyToken = event.replyToken;
       const userId = event.source ? event.source.userId : "";
 
-      // 1. 好友加入 (Follow 事件) ➔ 主動推播精美歡迎詞 + 底部快捷鍵
+      // A. 新好友加入 (Follow 事件) -> 主動推送精美歡迎卡片 + 快捷鍵
       if (event.type === "follow") {
-        const welcomeText = "🏕️ **您好！歡迎使用【童軍庫房智慧管家】**\n\n" +
-                            "我是您的專屬器材管理助理。無論是在團部庫房整理裝備，或是在戶外營地，您都可以直接透過手機快速查詢庫存與辦理借還！\n\n" +
-                            "💡 **快速開始：**\n" +
-                            "請直接點選下方【快捷按鈕】，或輸入「說明」查看完整指令。";
-        replyLineMessage(replyToken, welcomeText);
+        const welcomeFlex = buildWelcomeFlexMessage("童軍夥伴");
+        replyLinePayloads(replyToken, [welcomeFlex]);
         continue;
       }
 
-      // 2. 文字訊息事件
+      // B. 文字訊息事件
       if (event.type === "message" && event.message.type === "text") {
-        // ✨ 發送 LINE 官方「正在輸入中 (Loading Animation)」特效！
         if (userId) {
           sendLineLoadingAnimation(userId, 10);
         }
 
         const userMsg = event.message.text.trim();
         const userName = getUserDisplayName(userId) || "童軍夥伴";
-
-        // 處理使用者指令與自然語言
-        const replyText = processUserMessage(userMsg, userName, userId);
-        replyLineMessage(replyToken, replyText);
+        const linePayloads = processLineUserMessage(userMsg, userName, userId);
+        replyLinePayloads(replyToken, linePayloads);
       }
     }
 
@@ -138,13 +207,22 @@ function doPost(e) {
 }
 
 /**
+ * 專用授權觸發函式：第一次部署前於編輯器執行以通過權限審查
+ */
+function testAuthorizeAll() {
+  const ss = getTargetSpreadsheet();
+  console.log("試算表存取狀態:", ss ? ss.getName() : "失敗");
+  const testFetch = UrlFetchApp.fetch("https://www.google.com", { muteHttpExceptions: true });
+  console.log("外部網路連線測試 HTTP Code:", testFetch.getResponseCode());
+}
+
+/**
  * LINE 官方載入特效：發送「正在輸入中...」動態氣泡
  */
 function sendLineLoadingAnimation(chatId, loadingSeconds) {
   if (!LINE_CHANNEL_ACCESS_TOKEN || !chatId) return;
   try {
-    const url = "https://api.line.me/v2/bot/chat/loading/start";
-    UrlFetchApp.fetch(url, {
+    UrlFetchApp.fetch("https://api.line.me/v2/bot/chat/loading/start", {
       method: "post",
       headers: {
         "Content-Type": "application/json",
@@ -162,205 +240,249 @@ function sendLineLoadingAnimation(chatId, loadingSeconds) {
 }
 
 /**
- * 核心訊息邏輯：指令解析與自然語言處理
+ * LINE 訊息路由與 Flex 卡片生成
+ * 回傳值為 LINE messages 陣列 (可包含 Flex Message 或 Text Message)
  */
-function processUserMessage(text, userName, userId) {
+function processLineUserMessage(text, userName, userId) {
   const normText = text.trim();
+  const lowerText = normText.toLowerCase();
 
-  // 1. 歡迎詞 / 開頭詞與功能說明
-  if (normText === "/help" || normText === "說明" || normText === "功能" || normText === "選單" || 
-      normText === "你好" || normText === "您好" || normText === "哈囉" || normText === "hello" || normText === "hi") {
-    return `🏕️ **【童軍庫房智慧管家】使用指引**\n\n` +
-           `👋 您好，${userName}！您可以直接點擊下方【快捷鍵】或直接輸入文字：\n\n` +
-           `📦 **【查詢器材與庫存】**\n` +
-           `• 查 虎頭鉗 (查單項品名)\n` +
-           `• 查 繩 / 查 爐 / 查 刀 (關鍵字模糊搜尋)\n` +
-           `• 查 A1-2 (查詢某特定箱子內的所有物品)\n` +
-           `• 輸入 **A區** / **B區** / **C區** / **D區** 查看分區清單\n` +
-           `• 輸入 **所有器材** 查看庫房總體統計\n\n` +
-           `🔄 **【登記借出 / 歸還】**\n` +
-           `• 借 虎頭鉗  /  借 A1-2\n` +
-           `• 還 虎頭鉗  /  還 A1-2\n` +
-           `• 借 營釘 5 (指定數量)\n\n` +
-           `⚠️ **【特別查詢】**\n` +
-           `• 輸入 **缺貨清單** 查看目前被借完的器材\n` +
-           `• 直接發問露營、生火、童軍技能，AI 顧問為您解答！`;
+  // 1. 歡迎詞與說明
+  if (lowerText === "/help" || normText === "說明" || normText === "功能" || normText === "選單" ||
+      normText === "你好" || normText === "您好" || normText === "哈囉" || lowerText === "hello" || lowerText === "hi") {
+    return [buildWelcomeFlexMessage(userName)];
   }
 
-  // 2. 查看所有器材總覽
+  // 2. 個人已借用清單 (新功能!)
+  if (normText === "我的借用" || normText === "我借了什麼" || normText === "個人紀錄" || normText === "借用紀錄") {
+    const myItems = getUserBorrowedItems(userName);
+    return [buildMyBorrowedFlexMessage(userName, myItems)];
+  }
+
+  // 3. 查看全庫房總覽
   if (normText === "所有器材" || normText === "全部器材" || normText === "器材清單" || normText === "庫存總覽") {
-    return getAllInventorySummary();
+    return [{ type: "text", text: getAllInventorySummary() }];
   }
 
-  // 3. 查看分區清單 (支援 A區, B區, C區, D區)
-  const zoneMatch = normText.match(/^([A-Da-d])(?:區|櫃)?(?:清單)?$/);
+  // 4. 查看特定分區 (A~F區)
+  const zoneMatch = normText.match(/^([A-Fa-f])(?:區|櫃)?(?:清單)?$/);
   if (zoneMatch) {
     const zoneChar = zoneMatch[1].toUpperCase();
-    return getZoneInventory(zoneChar);
+    return [{ type: "text", text: getZoneInventory(zoneChar) }];
   }
 
-  // 4. 缺貨清單查詢 (精準判斷可用數與狀態)
+  // 5. 缺貨清單查詢
   if (normText === "缺貨清單" || normText === "誰被借完了" || normText === "已全數借出" || normText === "借出清單") {
-    return getOutOfStockSummary();
+    return [{ type: "text", text: getOutOfStockSummary() }];
   }
 
-  // 5. 借出指令匹配 (支援：借 虎頭鉗、借出 A1-2、借 營釘 5)
-  const borrowMatch = normText.match(/^(借|借出|領取)\s*([A-Za-z0-9_\-\u4e00-\u9fa5\s]+?)(?:\s+(\d+))?$/);
+  // 6. 借出指令匹配 (支援：借 虎頭鉗、借 A1-2_虎頭鉗 1、借出 營釘 5)
+  const borrowMatch = normText.match(/^(?:借|借出|領取)\s*(.+?)(?:\s+(\d+))?$/);
   if (borrowMatch) {
-    const itemKeyword = borrowMatch[2].trim();
-    const qty = borrowMatch[3] ? parseInt(borrowMatch[3], 10) : 1;
+    const itemKeyword = borrowMatch[1].trim();
+    const qty = borrowMatch[2] ? parseInt(borrowMatch[2], 10) : 1;
     const res = handleInventoryChange(itemKeyword, true, qty, userName);
-    return res.message;
+    return [buildTransactionFlexMessage(res)];
   }
 
-  // 6. 歸還指令匹配 (支援：還 虎頭鉗、歸還 A1-2、還 營釘 5)
-  const returnMatch = normText.match(/^(還|歸還|放回)\s*([A-Za-z0-9_\-\u4e00-\u9fa5\s]+?)(?:\s+(\d+))?$/);
+  // 7. 歸還指令匹配 (支援：還 虎頭鉗、還 A1-2_虎頭鉗 1、歸還 營釘 5)
+  const returnMatch = normText.match(/^(?:還|歸還|放回)\s*(.+?)(?:\s+(\d+))?$/);
   if (returnMatch) {
-    const itemKeyword = returnMatch[2].trim();
-    const qty = returnMatch[3] ? parseInt(returnMatch[3], 10) : 1;
+    const itemKeyword = returnMatch[1].trim();
+    const qty = returnMatch[2] ? parseInt(returnMatch[2], 10) : 1;
     const res = handleInventoryChange(itemKeyword, false, qty, userName);
-    return res.message;
+    return [buildTransactionFlexMessage(res)];
   }
 
-  // 7. 庫存查詢指令匹配 (支援：查 虎頭鉗、查詢 A1-2、找 營燈)
-  const queryMatch = normText.match(/^(查|查詢|庫存|找)\s*([A-Za-z0-9_\-\u4e00-\u9fa5\s]+)$/);
+  // 8. 庫存查詢指令匹配 (支援：查 虎頭鉗、查詢 A1-2、找 營燈)
+  const queryMatch = normText.match(/^(?:查|查詢|庫存|找)\s*(.+)$/);
   if (queryMatch) {
-    const keyword = queryMatch[2].trim();
-    return formatQueryResult(searchInventory(keyword));
+    const keyword = queryMatch[1].trim();
+    const searchRes = searchInventory(keyword);
+    return [buildSearchCarouselFlexMessage(searchRes)];
   }
 
-  // 8. 若直接輸入櫃位格式 (如 A1-2, B3-4, d2-1)
-  if (/^[A-Za-z]\d+-\d+$/i.test(normText) || /^[A-Za-z]\d+$/i.test(normText)) {
-    return formatQueryResult(searchInventory(normText));
+  // 9. 直接輸入櫃位格式 (如 A1-2, B3-4, D2-7)
+  if (/^[A-Fa-f]\d+-\d+$/i.test(normText) || /^[A-Fa-f]\d+$/i.test(normText)) {
+    const searchRes = searchInventory(normText);
+    return [buildSearchCarouselFlexMessage(searchRes)];
   }
 
-  // 9. 其餘訊息交付 Google Gemini 智慧解答 (結合童軍庫存情境)
-  return askGeminiWithContext(userId, userName, normText);
+  // 10. 若直接輸入精確器材名稱且能匹配到唯一或少量品項？先看是否像疑問句，若非疑問句可嘗試精確搜尋或交給 Gemini
+  // 為確保問答體驗順暢，其餘自然語言一律交付 Gemini AI 結合庫存情境解答
+  return [{ type: "text", text: askGeminiWithContext(userId, userName, normText) }];
 }
 
 /**
- * 試算表智慧搜尋器材
+ * 解析試算表欄位索引 (共用輔助函式)
+ */
+function detectColumnIndices(headerRow) {
+  let cols = { loc: 1, name: 2, total: 3, unit: 4, lent: 5, avail: 6, status: 7 };
+  if (!headerRow) return cols;
+  for (let c = 0; c < headerRow.length; c++) {
+    const title = (headerRow[c] || "").toString().trim();
+    if (title === "編號" || title.indexOf("櫃位") !== -1) cols.loc = c;
+    else if (title === "名稱" || title.indexOf("器材") !== -1) cols.name = c;
+    else if (title === "數量" || title.indexOf("總數量") !== -1) cols.total = c;
+    else if (title === "單位") cols.unit = c;
+    else if (title.indexOf("借出數") !== -1) cols.lent = c;
+    else if (title.indexOf("可用數") !== -1) cols.avail = c;
+    else if (title.indexOf("狀態") !== -1) cols.status = c;
+  }
+  return cols;
+}
+
+/**
+ * 解析單列器材資料
+ */
+function parseInventoryRow(row, rowNumber, cols) {
+  const loc = (row[cols.loc] || "").toString().trim();
+  const name = (row[cols.name] || "").toString().trim();
+  if (!name && !loc) return null;
+  if (name === "名稱" || loc === "編號") return null;
+
+  const rawTotal = (row[cols.total] !== undefined && row[cols.total] !== null) ? row[cols.total].toString().trim() : "";
+  const hasExplicitTotal = (rawTotal !== "" && !isNaN(parseFloat(rawTotal)));
+  const total = hasExplicitTotal ? parseFloat(rawTotal) : 1;
+
+  const rawLent = row[cols.lent];
+  let lent = 0;
+  if (rawLent !== null && rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) {
+    lent = parseFloat(rawLent);
+  }
+
+  const rawAvail = row[cols.avail];
+  let available;
+  if (rawAvail !== null && rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
+    available = parseFloat(rawAvail);
+  } else {
+    available = Math.max(0, total - lent);
+  }
+
+  const unit = (row[cols.unit] && typeof row[cols.unit] === "string" && row[cols.unit].trim()) ? row[cols.unit].trim() : "個";
+  const statusStr = (row[cols.status] || "").toString().trim();
+
+  let status = "🟢 正常";
+  let isOut = false;
+  if (statusStr.indexOf("借完") !== -1 || statusStr.indexOf("已全數借出") !== -1 || statusStr.indexOf("已拿走") !== -1) {
+    status = "🔴 已全數借出";
+    isOut = true;
+    if (available > 0 && lent === 0) available = 0;
+  } else if (hasExplicitTotal && total > 0 && available <= 0) {
+    status = "🔴 已全數借出";
+    isOut = true;
+  } else if (statusStr.indexOf("待修") !== -1) {
+    status = "🟡 待修中";
+  }
+
+  return {
+    rowIdx: rowNumber,
+    cols: cols,
+    location: loc,
+    name: name,
+    total: total,
+    hasExplicitTotal: hasExplicitTotal,
+    lent: lent,
+    available: available,
+    unit: unit,
+    status: status,
+    isOut: isOut
+  };
+}
+
+/**
+ * 取得完整試算表器材與統計 (供 Web Dashboard API 使用)
+ */
+function getAllInventoryData() {
+  const sheet = getInventorySheet();
+  if (!sheet) return { success: false, message: "找不到庫存表" };
+  const data = sheet.getDataRange().getValues();
+  if (data.length < 2) return { success: true, items: [], summary: {} };
+
+  const cols = detectColumnIndices(data[0]);
+  const items = [];
+  const zoneCounts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, OTHER: 0 };
+  let outCount = 0;
+
+  for (let r = 1; r < data.length; r++) {
+    const parsed = parseInventoryRow(data[r], r + 1, cols);
+    if (!parsed) continue;
+    items.push({
+      rowIdx: parsed.rowIdx,
+      location: parsed.location,
+      name: parsed.name,
+      total: parsed.total,
+      hasExplicitTotal: parsed.hasExplicitTotal,
+      lent: parsed.lent,
+      available: parsed.available,
+      unit: parsed.unit,
+      status: parsed.status,
+      isOut: parsed.isOut
+    });
+
+    const z = parsed.location.charAt(0).toUpperCase();
+    if (zoneCounts.hasOwnProperty(z)) zoneCounts[z]++;
+    else zoneCounts.OTHER++;
+    if (parsed.isOut) outCount++;
+  }
+
+  return {
+    success: true,
+    summary: {
+      totalItems: items.length,
+      outOfStock: outCount,
+      normalItems: items.length - outCount,
+      zones: zoneCounts
+    },
+    items: items
+  };
+}
+
+/**
+ * 試算表智慧搜尋器材 (支援單詞模糊搜尋 + 「櫃位_品名」精確匹配)
  */
 function searchInventory(keyword) {
   const sheet = getInventorySheet();
   if (!sheet) return { success: false, message: "找不到庫存工作表。" };
-
   const data = sheet.getDataRange().getValues();
   if (data.length < 2) return { success: false, message: "試算表無資料。" };
 
-  const normKey = keyword.toString().trim().toUpperCase();
+  const cols = detectColumnIndices(data[0]);
+  const rawKey = keyword.toString().trim();
+  const normKey = rawKey.toUpperCase();
   const matched = [];
 
-  // 表頭欄位定位
-  let locCol = 1;      // Col 1: 編號/櫃位
-  let nameCol = 2;     // Col 2: 名稱
-  let totalCol = 3;    // Col 3: 數量 (總量)
-  let unitCol = 4;     // Col 4: 單位
-  let lentCol = 5;     // Col 5: 借出數
-  let availCol = 6;    // Col 6: 可用數
-  let statusCol = 7;   // Col 7: 狀態 (例如: 借完, 正常)
-
-  // 動態檢查第 1 列欄位索引
-  const header = data[0];
-  for (let c = 0; c < header.length; c++) {
-    const title = (header[c] || "").toString().trim();
-    if (title === "編號" || title.indexOf("櫃位") !== -1) locCol = c;
-    else if (title === "名稱" || title.indexOf("器材") !== -1) nameCol = c;
-    else if (title === "數量" || title.indexOf("總數量") !== -1) totalCol = c;
-    else if (title === "單位") unitCol = c;
-    else if (title.indexOf("借出數") !== -1) lentCol = c;
-    else if (title.indexOf("可用數") !== -1) availCol = c;
-    else if (title.indexOf("狀態") !== -1) statusCol = c;
+  // 若格式為「櫃位_品名」 (如 A1-2_虎頭鉗)，優先精確比對
+  let exactLoc = null;
+  let exactName = null;
+  if (rawKey.indexOf("_") !== -1) {
+    const parts = rawKey.split("_");
+    exactLoc = parts[0].trim().toUpperCase();
+    exactName = parts.slice(1).join("_").trim().toUpperCase();
   }
 
   for (let r = 1; r < data.length; r++) {
-    const row = data[r];
-    const loc = (row[locCol] || "").toString().trim();
-    const name = (row[nameCol] || "").toString().trim();
-    if (!name && !loc) continue;
-    if (name === "名稱" || loc === "編號") continue; // 排除標題列
+    const parsed = parseInventoryRow(data[r], r + 1, cols);
+    if (!parsed) continue;
 
-    // 比對櫃位或器材名稱
-    if (loc.toUpperCase().indexOf(normKey) !== -1 || name.toUpperCase().indexOf(normKey) !== -1) {
-      let rawTotal = row[totalCol];
-      let total = 1;
-      if (rawTotal !== "" && !isNaN(parseFloat(rawTotal))) {
-        total = parseFloat(rawTotal);
-      }
+    let hit = false;
+    if (exactLoc && exactName) {
+      hit = (parsed.location.toUpperCase() === exactLoc && parsed.name.toUpperCase() === exactName);
+    } else {
+      hit = (parsed.location.toUpperCase().indexOf(normKey) !== -1 || parsed.name.toUpperCase().indexOf(normKey) !== -1);
+    }
 
-      // 借出數讀取
-      let rawLent = row[lentCol];
-      let lent = 0;
-      if (rawLent !== null && rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) {
-        lent = parseFloat(rawLent);
-      }
-
-      // 可用數讀取
-      let rawAvail = row[availCol];
-      let available;
-      if (rawAvail !== null && rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
-        available = parseFloat(rawAvail);
-      } else {
-        available = Math.max(0, total - lent);
-      }
-
-      let unit = (row[unitCol] && typeof row[unitCol] === "string" && row[unitCol].trim()) ? row[unitCol].trim() : "個";
-      
-      // 狀態判斷
-      let statusStr = (row[statusCol] || "").toString().trim();
-      let status = "🟢 正常";
-      if (available <= 0 || statusStr.indexOf("借完") !== -1 || statusStr.indexOf("已全數借出") !== -1) {
-        status = "🔴 已全數借出";
-      } else if (statusStr.indexOf("待修") !== -1) {
-        status = "🟡 待修中";
-      }
-
-      matched.push({
-        rowIdx: r + 1,
-        locCol: locCol,
-        totalCol: totalCol,
-        lentCol: lentCol,
-        availCol: availCol,
-        statusCol: statusCol,
-        location: loc,
-        name: name,
-        total: total,
-        lent: lent,
-        available: available,
-        unit: unit,
-        status: status
-      });
+    if (hit) {
+      matched.push(parsed);
     }
   }
 
-  return { success: true, keyword: keyword, count: matched.length, items: matched };
-}
-
-/**
- * 格式化查詢文字回傳
- */
-function formatQueryResult(searchResult) {
-  if (!searchResult.success) return searchResult.message;
-  if (searchResult.count === 0) {
-    return `🔍 查無與「${searchResult.keyword}」相關的器材。\n請確認品名或櫃位編號（如 A1-2、營燈、瓦斯爐）。`;
+  // 若精確匹配沒找到，退回模糊搜尋
+  if (matched.length === 0 && exactLoc) {
+    return searchInventory(exactName || exactLoc);
   }
 
-  let text = `📦 **【器材庫存查詢結果】(共 ${searchResult.count} 筆)**\n`;
-  const maxShow = Math.min(searchResult.count, 5);
-
-  for (let i = 0; i < maxShow; i++) {
-    const it = searchResult.items[i];
-    text += `\n🏷️ **${it.name}**\n` +
-            `• 櫃位編號：\`${it.location}\`\n` +
-            `• 現存可用：**${it.available}** ${it.unit} (總量 ${it.total})\n` +
-            `• 借出狀態：${it.status}\n` +
-            `────────────`;
-  }
-
-  if (searchResult.count > 5) {
-    text += `\n*(還有 ${searchResult.count - 5} 筆未列出，請縮小關鍵字精確查詢)*`;
-  }
-  return text;
+  return { success: true, keyword: rawKey, count: matched.length, items: matched };
 }
 
 /**
@@ -371,6 +493,7 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
   if (!searchRes.success || searchRes.count === 0) {
     return {
       success: false,
+      action: isBorrow ? "borrow" : "return",
       message: `❌ 找不到器材「${keyword}」，無法進行${isBorrow ? "借出" : "歸還"}登記。`
     };
   }
@@ -378,6 +501,7 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
   const item = searchRes.items[0];
   const sheet = getInventorySheet();
   const rowIdx = item.rowIdx;
+  const cols = item.cols;
 
   let currentTotal = item.total;
   let currentLent = item.lent;
@@ -390,17 +514,28 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
     if (currentAvail < qty) {
       return {
         success: false,
-        message: `🔴 **【無法借出】**\n器材「${item.name}」現存可用數僅剩 **${currentAvail}** ${item.unit}，不足欲借出的 ${qty} ${item.unit}。`
+        action: "borrow",
+        itemName: item.name,
+        location: item.location,
+        avail: currentAvail,
+        total: currentTotal,
+        unit: item.unit,
+        message: `🔴 無法借出！\n器材「${item.name}」現存可用數僅剩 ${currentAvail} ${item.unit}，不足欲借出的 ${qty} ${item.unit}。`
       };
     }
     newLent += qty;
     newAvail -= qty;
   } else {
-    // 歸還
     if (currentLent <= 0 && currentAvail >= currentTotal) {
       return {
         success: false,
-        message: `⚠️ **【提醒】** 器材「${item.name}」目前在庫量為滿額 (${currentTotal} ${item.unit})，無人借出，無需重複歸還。`
+        action: "return",
+        itemName: item.name,
+        location: item.location,
+        avail: currentAvail,
+        total: currentTotal,
+        unit: item.unit,
+        message: `⚠️ 器材「${item.name}」目前在庫量為滿額 (${currentTotal} ${item.unit})，無人借出，無需重複歸還。`
       };
     }
     newLent = Math.max(0, currentLent - qty);
@@ -408,24 +543,19 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
   }
 
   // 寫入試算表對應欄位
-  // Col 6 (F欄): 借出數
-  sheet.getRange(rowIdx, item.lentCol + 1).setValue(newLent);
-  // Col 7 (G欄): 可用數
-  sheet.getRange(rowIdx, item.availCol + 1).setValue(newAvail);
-  
-  // Col 8 (H欄): 狀態文字
-  const newStatus = (newAvail <= 0) ? "🔴 已全數借出" : "🟢 正常";
-  sheet.getRange(rowIdx, item.statusCol + 1).setValue(newStatus);
+  sheet.getRange(rowIdx, cols.lent + 1).setValue(newLent);
+  sheet.getRange(rowIdx, cols.avail + 1).setValue(newAvail);
 
-  // 強制立即同步寫入 Google 試算表實體儲存
+  const newStatus = (newAvail <= 0) ? "🔴 已全數借出" : "🟢 正常";
+  sheet.getRange(rowIdx, cols.status + 1).setValue(newStatus);
   SpreadsheetApp.flush();
 
   // 寫入借還流水帳日誌
   const logSheet = getLogSheet();
+  const timestamp = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd HH:mm:ss");
   if (logSheet) {
-    const timestamp = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd HH:mm:ss");
     const actionText = isBorrow ? "借出" : "歸還";
-    logSheet.appendRow([timestamp, user, actionText, `${item.location}_${item.name}`, qty, "LINE Bot 自動登記"]);
+    logSheet.appendRow([timestamp, user, actionText, `${item.location}_${item.name}`, qty, "雲端系統自動登記"]);
     SpreadsheetApp.flush();
   }
 
@@ -435,146 +565,462 @@ function handleInventoryChange(keyword, isBorrow, qty, user) {
     action: isBorrow ? "borrow" : "return",
     itemName: item.name,
     location: item.location,
+    user: user,
+    qty: qty,
     avail: newAvail,
+    total: currentTotal,
     lent: newLent,
-    message: `📋 **【${actionMsg}】**\n\n` +
+    unit: item.unit,
+    status: newStatus,
+    timestamp: timestamp,
+    message: `📋【${actionMsg}】\n\n` +
              `• 器材名稱：${item.name}\n` +
-             `• 櫃位位置：\`${item.location}\`\n` +
+             `• 櫃位位置：${item.location}\n` +
              `• 登記人員：${user}\n` +
              `• 異動數量：${qty} ${item.unit}\n` +
-             `• 最新可用：**${newAvail}** ${item.unit} (在庫借出中: ${newLent})\n` +
+             `• 最新可用：${newAvail} ${item.unit} (借出中: ${newLent})\n` +
              `• 狀態：${newStatus}`
   };
 }
 
 /**
- * 統計全數借出清單 (已精準重構：排除標題、排除未標數量品項，只抓真正被借光的裝備)
+ * 查詢個人尚未歸還之器材清單 (從借還紀錄彙整淨借出數)
  */
-function getOutOfStockSummary() {
-  const sheet = getInventorySheet();
-  if (!sheet) return "找不到庫存表。";
-  const data = sheet.getDataRange().getValues();
-  const outList = [];
+function getUserBorrowedItems(userName) {
+  const logSheet = getLogSheet();
+  if (!logSheet) return [];
+  const data = logSheet.getDataRange().getValues();
+  if (data.length < 2) return [];
+
+  const targetUser = userName.toString().trim();
+  const netMap = {};
 
   for (let r = 1; r < data.length; r++) {
     const row = data[r];
-    const loc = (row[1] || "").toString().trim();
-    const name = (row[2] || "").toString().trim();
-    if (!name && !loc) continue;
+    const rowUser = (row[1] || "").toString().trim();
+    const action = (row[2] || "").toString().trim();
+    const itemKey = (row[3] || "").toString().trim();
+    const qty = parseFloat(row[4]) || 1;
+    const timeStr = row[0] ? row[0].toString() : "";
 
-    // 排除標題列或無效字樣
-    if (name === "名稱" || loc === "編號") continue;
+    if (!itemKey || rowUser !== targetUser) continue;
 
-    const rawTotal = (row[3] || "").toString().trim();
-    const statusColVal = (row[7] || "").toString().trim();
-
-    // 1. 若備註明確寫著「借完」或「已全數借出」
-    if (statusColVal.indexOf("借完") !== -1 || statusColVal.indexOf("已全數借出") !== -1) {
-      outList.push(`• \`${loc}\` ${name}`);
-      continue;
+    if (!netMap[itemKey]) {
+      netMap[itemKey] = { itemKey: itemKey, netQty: 0, lastTime: timeStr };
     }
-
-    // 2. 檢查可用數與借出數 (必須是有建檔總數量的器材)
-    if (rawTotal !== "" && !isNaN(parseFloat(rawTotal))) {
-      const total = parseFloat(rawTotal);
-      if (total > 0) {
-        const rawAvail = row[6];
-        const rawLent = row[5];
-        
-        let avail = -1;
-        if (rawAvail !== "" && typeof rawAvail !== "boolean" && !isNaN(parseFloat(rawAvail))) {
-          avail = parseFloat(rawAvail);
-        } else if (rawLent !== "" && typeof rawLent !== "boolean" && !isNaN(parseFloat(rawLent))) {
-          avail = Math.max(0, total - parseFloat(rawLent));
-        }
-
-        // 只有明確被借到 0 的才算缺貨
-        if (avail === 0) {
-          outList.push(`• \`${loc}\` ${name}`);
-        }
-      }
+    if (action === "借出") {
+      netMap[itemKey].netQty += qty;
+      netMap[itemKey].lastTime = timeStr;
+    } else if (action === "歸還") {
+      netMap[itemKey].netQty -= qty;
     }
   }
+
+  const outstanding = [];
+  for (const key in netMap) {
+    if (netMap[key].netQty > 0) {
+      const parts = key.split("_");
+      outstanding.push({
+        itemKey: key,
+        location: parts[0] || "",
+        name: parts.slice(1).join("_") || key,
+        qty: netMap[key].netQty,
+        lastTime: netMap[key].lastTime
+      });
+    }
+  }
+  return outstanding;
+}
+
+/**
+ * 取得最新借還紀錄 (供 Web Dashboard API 使用)
+ */
+function getRecentLogs(limit) {
+  const logSheet = getLogSheet();
+  if (!logSheet) return { success: true, logs: [] };
+  const data = logSheet.getDataRange().getValues();
+  const logs = [];
+  for (let r = data.length - 1; r >= 1 && logs.length < (limit || 50); r--) {
+    const row = data[r];
+    if (!row[0] && !row[1] && !row[3]) continue;
+    let timeFormatted = row[0];
+    if (row[0] instanceof Date) {
+      timeFormatted = Utilities.formatDate(row[0], "Asia/Taipei", "yyyy-MM-dd HH:mm:ss");
+    } else {
+      timeFormatted = (row[0] || "").toString();
+    }
+    logs.push({
+      timestamp: timeFormatted,
+      user: (row[1] || "").toString(),
+      action: (row[2] || "").toString(),
+      item: (row[3] || "").toString(),
+      qty: row[4] || 1,
+      note: (row[5] || "").toString()
+    });
+  }
+  return { success: true, logs: logs };
+}
+
+/**
+ * 統計全數借出清單
+ */
+function getOutOfStockSummary() {
+  const allData = getAllInventoryData();
+  if (!allData.success) return "找不到庫存表。";
+  const outList = allData.items.filter(it => it.isOut).map(it => `• [${it.location}] ${it.name}`);
 
   if (outList.length === 0) {
-    return "🟢 **太棒了！目前庫房所有童軍器材皆在庫存中，沒有被借光的器材！**";
+    return "🟢 太棒了！目前庫房所有童軍器材皆在庫存中，沒有被借光的器材！";
   }
 
-  return `🔴 **【目前全數借出 / 缺貨器材】(共 ${outList.length} 項)**\n\n` +
+  return `🔴 【目前全數借出 / 缺貨器材】(共 ${outList.length} 項)\n\n` +
          outList.slice(0, 25).join("\n") +
-         (outList.length > 25 ? `\n\n*(其餘 ${outList.length - 25} 項已省略)*` : "");
+         (outList.length > 25 ? `\n\n(其餘 ${outList.length - 25} 項已省略，可於網頁版查看完整清單)` : "");
 }
 
 /**
  * 統計全庫房總覽與分類摘要
  */
 function getAllInventorySummary() {
-  const sheet = getInventorySheet();
-  if (!sheet) return "找不到庫存表。";
-  const data = sheet.getDataRange().getValues();
+  const allData = getAllInventoryData();
+  if (!allData.success) return "找不到庫存表。";
+  const s = allData.summary;
 
-  let totalItems = 0;
-  let zoneCount = { "A": 0, "B": 0, "C": 0, "D": 0, "其他": 0 };
-
-  for (let r = 1; r < data.length; r++) {
-    const loc = (data[r][1] || "").toString().trim();
-    const name = (data[r][2] || "").toString().trim();
-    if (!name && !loc) continue;
-    if (name === "名稱" || loc === "編號") continue;
-
-    totalItems++;
-    const firstChar = loc.charAt(0).toUpperCase();
-    if (zoneCount.hasOwnProperty(firstChar)) {
-      zoneCount[firstChar]++;
-    } else {
-      zoneCount["其他"]++;
-    }
-  }
-
-  return `📊 **【童軍庫房器材總體現況】**\n\n` +
-         `• 建檔器材品項總數：**${totalItems}** 項\n` +
+  return `📊 【童軍庫房器材總體現況】\n\n` +
+         `• 建檔器材品項總數：${s.totalItems} 項\n` +
+         `• 正常在庫品項：${s.normalItems} 項\n` +
+         `• 已全數借出/缺貨：${s.outOfStock} 項\n` +
          `────────────\n` +
-         `🏢 **【各分區器材數量】**\n` +
-         `• **A 櫃 (五金工具與繩索)**：${zoneCount["A"]} 項\n` +
-         `• **B 櫃 (炊事裝備與營火)**：${zoneCount["B"]} 項\n` +
-         `• **C 櫃 (廚房器具與餐飲)**：${zoneCount["C"]} 項\n` +
-         `• **D 櫃 (活動耗材與工藝)**：${zoneCount["D"]} 項\n` +
+         `🏢 【各分區器材數量】\n` +
+         `• A 櫃 (五金工具與繩索)：${s.zones.A} 項\n` +
+         `• B 櫃 (炊事裝備與營火)：${s.zones.B} 項\n` +
+         `• C 櫃 (廚房器具與餐飲)：${s.zones.C} 項\n` +
+         `• D 櫃 (活動耗材與工藝)：${s.zones.D} 項\n` +
+         `• E / F 櫃 (活動教材與服裝)：${s.zones.E + s.zones.F} 項\n` +
          `────────────\n` +
-         `💡 請點選下方快捷鍵，或直接輸入：\n` +
-         `👉 **A區**、**B區**、**C區**、**D區**`;
+         `💡 請點選下方快捷鍵，或輸入「查 虎頭鉗」開啟互動圖卡！`;
 }
 
 /**
  * 列出特定分區的所有器材
  */
 function getZoneInventory(zoneChar) {
-  const sheet = getInventorySheet();
-  if (!sheet) return "找不到庫存表。";
-  const data = sheet.getDataRange().getValues();
-  const list = [];
+  const allData = getAllInventoryData();
+  if (!allData.success) return "找不到庫存表。";
 
-  for (let r = 1; r < data.length; r++) {
-    const loc = (data[r][1] || "").toString().trim().toUpperCase();
-    const name = (data[r][2] || "").toString().trim();
-    if (!name || name === "名稱") continue;
-
-    if (loc.startsWith(zoneChar)) {
-      let qty = data[r][3] || 1;
-      let unit = data[r][4] || "個";
-      list.push(`• \`${loc}\` ${name} (${qty}${unit})`);
-    }
-  }
+  const list = allData.items
+    .filter(it => it.location.toUpperCase().startsWith(zoneChar))
+    .map(it => `• [${it.location}] ${it.name} (${it.available}/${it.total}${it.unit})`);
 
   if (list.length === 0) {
     return `🔍 ${zoneChar} 區目前尚無建檔器材。`;
   }
 
   const showList = list.slice(0, 30);
-  let reply = `📦 **【${zoneChar} 區器材清單】(共 ${list.length} 項)**\n\n` + showList.join("\n");
+  let reply = `📦 【${zoneChar} 區器材清單】(共 ${list.length} 項)\n\n` + showList.join("\n");
   if (list.length > 30) {
-    reply += `\n\n*(清單較長，已顯示前 30 項。可輸入特定櫃位如「${zoneChar}1-2」查看特定箱子)*`;
+    reply += `\n\n(清單較長，已顯示前 30 項。請輸入特定櫃位如「${zoneChar}1-2」開啟該箱互動卡片)`;
   }
   return reply;
+}
+
+// =============================================================================
+// LINE Flex Message 視覺化卡片建構器 (前端互動大幅升級！)
+// =============================================================================
+
+/**
+ * 歡迎與功能導覽 Flex Card
+ */
+function buildWelcomeFlexMessage(userName) {
+  return {
+    type: "flex",
+    altText: "童軍庫房智慧管家 - 功能導覽",
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#1B5E20",
+        paddingAll: "16px",
+        contents: [
+          { type: "text", text: "🏕️ 童軍庫房智慧管家", color: "#FFFFFF", weight: "bold", size: "lg" },
+          { type: "text", text: `您好，${userName}！請選擇下方操作或直接輸入指令`, color: "#C8E6C9", size: "xs", margin: "sm", wrap: true }
+        ]
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [
+          { type: "text", text: "📦 快速查詢與借還", weight: "bold", size: "sm", color: "#1B5E20" },
+          { type: "text", text: "• 查 虎頭鉗 / 查 A1-2（顯示一鍵借還卡片）\n• 借 虎頭鉗 / 還 虎頭鉗\n• 我的借用（查看自己借了哪些裝備）\n• A區 / B區 / C區 / D區（分區清單）", size: "xs", color: "#444444", wrap: true },
+          { type: "separator", margin: "md" },
+          { type: "text", text: "🧠 AI 童軍顧問", weight: "bold", size: "sm", color: "#1B5E20", margin: "sm" },
+          { type: "text", text: "直接提問露營炊事、繩結或工程安全，由 Gemini AI 即時解答！", size: "xs", color: "#666666", wrap: true }
+        ]
+      },
+      footer: {
+        type: "box",
+        layout: "horizontal",
+        spacing: "sm",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#2E7D32",
+            height: "sm",
+            action: { type: "message", label: "📊 庫存總覽", text: "所有器材" }
+          },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: { type: "message", label: "🙋 我的借用", text: "我的借用" }
+          }
+        ]
+      }
+    }
+  };
+}
+
+/**
+ * 查詢結果 Flex Carousel (附帶「一鍵借出」「一鍵歸還」按鈕！)
+ */
+function buildSearchCarouselFlexMessage(searchRes) {
+  if (!searchRes.success) {
+    return { type: "text", text: searchRes.message };
+  }
+  if (searchRes.count === 0) {
+    return {
+      type: "text",
+      text: `🔍 查無與「${searchRes.keyword}」相關的器材。\n請確認品名或櫃位編號（例如：虎頭鉗、A1-2、營燈、瓦斯爐）。`
+    };
+  }
+
+  const maxShow = Math.min(searchRes.count, 10);
+  const bubbles = [];
+
+  for (let i = 0; i < maxShow; i++) {
+    const it = searchRes.items[i];
+    const headerColor = it.isOut ? "#C62828" : "#1B5E20";
+    const statusBadgeText = it.isOut ? "已全數借出" : "正常在庫";
+    const exactTarget = `${it.location}_${it.name}`;
+
+    bubbles.push({
+      type: "bubble",
+      size: "kilo",
+      header: {
+        type: "box",
+        layout: "horizontal",
+        backgroundColor: headerColor,
+        paddingAll: "12px",
+        contents: [
+          { type: "text", text: `櫃位 ${it.location || "未編號"}`, color: "#FFFFFF", weight: "bold", size: "sm", flex: 1 },
+          { type: "text", text: statusBadgeText, color: "#FFE082", weight: "bold", size: "xs", align: "end" }
+        ]
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [
+          { type: "text", text: it.name, weight: "bold", size: "md", wrap: true, color: "#222222" },
+          {
+            type: "box",
+            layout: "baseline",
+            margin: "sm",
+            contents: [
+              { type: "text", text: "現存可用", size: "xs", color: "#888888", flex: 2 },
+              { type: "text", text: `${it.available} ${it.unit} (總量 ${it.total})`, size: "sm", weight: "bold", color: it.isOut ? "#C62828" : "#2E7D32", flex: 4 }
+            ]
+          },
+          {
+            type: "box",
+            layout: "baseline",
+            contents: [
+              { type: "text", text: "目前借出", size: "xs", color: "#888888", flex: 2 },
+              { type: "text", text: `${it.lent} ${it.unit}`, size: "xs", color: "#555555", flex: 4 }
+            ]
+          }
+        ]
+      },
+      footer: {
+        type: "box",
+        layout: "horizontal",
+        spacing: "sm",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: it.available > 0 ? "#2E7D32" : "#9E9E9E",
+            height: "sm",
+            action: { type: "message", label: "📤 借出 1", text: `借 ${exactTarget} 1` }
+          },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: { type: "message", label: "📥 歸還 1", text: `還 ${exactTarget} 1` }
+          }
+        ]
+      }
+    });
+  }
+
+  return {
+    type: "flex",
+    altText: `查詢到 ${searchRes.count} 筆「${searchRes.keyword}」器材結果`,
+    contents: {
+      type: "carousel",
+      contents: bubbles
+    }
+  };
+}
+
+/**
+ * 借出 / 歸還交易回執 Flex Card
+ */
+function buildTransactionFlexMessage(res) {
+  if (!res.success) {
+    return {
+      type: "flex",
+      altText: res.message,
+      contents: {
+        type: "bubble",
+        size: "kilo",
+        header: {
+          type: "box",
+          layout: "vertical",
+          backgroundColor: "#C62828",
+          paddingAll: "12px",
+          contents: [{ type: "text", text: "⚠️ 操作未完成", color: "#FFFFFF", weight: "bold", size: "md" }]
+        },
+        body: {
+          type: "box",
+          layout: "vertical",
+          contents: [{ type: "text", text: res.message, size: "sm", wrap: true, color: "#333333" }]
+        }
+      }
+    };
+  }
+
+  const isBorrow = (res.action === "borrow");
+  const headerColor = isBorrow ? "#1565C0" : "#2E7D32";
+  const titleText = isBorrow ? "📤 借出登記成功" : "📥 歸還入庫成功";
+  const exactTarget = `${res.location}_${res.itemName}`;
+
+  return {
+    type: "flex",
+    altText: `${titleText}：${res.itemName}`,
+    contents: {
+      type: "bubble",
+      size: "kilo",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: headerColor,
+        paddingAll: "12px",
+        contents: [
+          { type: "text", text: titleText, color: "#FFFFFF", weight: "bold", size: "md" }
+        ]
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          { type: "text", text: res.itemName, weight: "bold", size: "md", color: "#222222", wrap: true },
+          { type: "separator", margin: "sm" },
+          { type: "text", text: `• 櫃位編號：${res.location}`, size: "xs", color: "#555555", margin: "sm" },
+          { type: "text", text: `• 登記人員：${res.user}`, size: "xs", color: "#555555" },
+          { type: "text", text: `• 異動數量：${res.qty} ${res.unit}`, size: "xs", color: "#555555" },
+          { type: "text", text: `• 最新可用：${res.avail} ${res.unit} (借出中 ${res.lent})`, size: "sm", weight: "bold", color: res.avail <= 0 ? "#C62828" : "#2E7D32", margin: "xs" },
+          { type: "text", text: `• 狀態：${res.status}`, size: "xs", color: "#555555" }
+        ]
+      },
+      footer: {
+        type: "box",
+        layout: "horizontal",
+        spacing: "sm",
+        contents: [
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: { type: "message", label: "🙋 我的借用", text: "我的借用" }
+          },
+          {
+            type: "button",
+            style: "primary",
+            color: isBorrow ? "#2E7D32" : "#1565C0",
+            height: "sm",
+            action: {
+              type: "message",
+              label: isBorrow ? "📥 立即歸還" : "📤 再次借出",
+              text: isBorrow ? `還 ${exactTarget} 1` : `借 ${exactTarget} 1`
+            }
+          }
+        ]
+      }
+    }
+  };
+}
+
+/**
+ * 個人未歸還清單 Flex Card
+ */
+function buildMyBorrowedFlexMessage(userName, items) {
+  if (!items || items.length === 0) {
+    return {
+      type: "text",
+      text: `🟢 ${userName} 您好！您目前沒有任何尚未歸還的借用器材。`
+    };
+  }
+
+  const rows = [];
+  const maxShow = Math.min(items.length, 8);
+  for (let i = 0; i < maxShow; i++) {
+    const it = items[i];
+    rows.push({
+      type: "box",
+      layout: "horizontal",
+      margin: "sm",
+      alignItems: "center",
+      contents: [
+        { type: "text", text: `[${it.location}] ${it.name} x${it.qty}`, size: "xs", color: "#333333", flex: 4, wrap: true },
+        {
+          type: "button",
+          style: "secondary",
+          height: "sm",
+          flex: 2,
+          action: { type: "message", label: "歸還 1", text: `還 ${it.itemKey} 1` }
+        }
+      ]
+    });
+  }
+
+  return {
+    type: "flex",
+    altText: `${userName} 的借用清單 (共 ${items.length} 項)`,
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#E65100",
+        paddingAll: "12px",
+        contents: [
+          { type: "text", text: `🙋 ${userName} 的未歸還清單`, color: "#FFFFFF", weight: "bold", size: "md" }
+        ]
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: rows
+      }
+    }
+  };
 }
 
 /**
@@ -587,7 +1033,7 @@ function askGeminiWithContext(userId, userName, userMessage) {
 
   const promptContext = `你是童軍團器材裝備庫的智慧管家 AI。
 提問者是童軍夥伴：${userName}。
-如果使用者是在諮詢露營裝備清單、童軍工程架設、炊事用具或安全注意事項，請以親切、專業、結構清晰的繁體中文回答。
+如果使用者是在諮詢露營裝備清單、童軍工程架設、炊事用具或安全注意事項，請以親切、專業、結構清晰的繁體中文回答（不使用 Markdown ** 符號，改用項目符號與換行排版，適合手機閱讀）。
 若對方想借還器材，請引導他使用「借 [器材名]」或「查 [器材名]」指令。`;
 
   try {
@@ -608,7 +1054,8 @@ function askGeminiWithContext(userId, userName, userMessage) {
       });
       if (res.getResponseCode() === 200) {
         const json = JSON.parse(res.getContentText());
-        return json.candidates?.[0]?.content?.parts?.[0]?.text || "收到您的訊息！";
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text.replace(/\*\*/g, "");
       }
     }
     return "抱歉，AI 思考忙碌中，請稍候重試或輸入「說明」查看庫存操作指令。";
@@ -636,62 +1083,45 @@ function getUserDisplayName(userId) {
 }
 
 /**
- * 回覆訊息給 LINE 使用者 (附加 7 顆超完善底部快捷按鈕 Quick Reply)
+ * 統一回覆 LINE 訊息 (附加 8 顆完善底部快捷按鈕 Quick Reply)
  */
-function replyLineMessage(replyToken, text) {
-  if (!LINE_CHANNEL_ACCESS_TOKEN) {
-    console.error("尚未配置 LINE_CHANNEL_ACCESS_TOKEN");
+function replyLinePayloads(replyToken, payloadMessages) {
+  if (!LINE_CHANNEL_ACCESS_TOKEN || !payloadMessages || payloadMessages.length === 0) {
     return;
   }
 
-  // ⭐️ 完美快捷鍵按鈕：包含 A、B、C、D 四大區與總覽、缺貨
   const quickReplyItems = {
     items: [
-      {
-        type: "action",
-        action: { type: "message", label: "📊 庫存總覽", text: "所有器材" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "🔨 A區(五金)", text: "A區" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "⛺ B區(露營)", text: "B區" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "🍳 C區(餐廚)", text: "C區" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "🎨 D區(工藝)", text: "D區" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "⚠️ 缺貨清單", text: "缺貨清單" }
-      },
-      {
-        type: "action",
-        action: { type: "message", label: "📖 功能說明", text: "說明" }
-      }
+      { type: "action", action: { type: "message", label: "📊 庫存總覽", text: "所有器材" } },
+      { type: "action", action: { type: "message", label: "🙋 我的借用", text: "我的借用" } },
+      { type: "action", action: { type: "message", label: "🔨 A區(五金)", text: "A區" } },
+      { type: "action", action: { type: "message", label: "⛺ B區(露營)", text: "B區" } },
+      { type: "action", action: { type: "message", label: "🍳 C區(餐廚)", text: "C區" } },
+      { type: "action", action: { type: "message", label: "🎨 D區(工藝)", text: "D區" } },
+      { type: "action", action: { type: "message", label: "⚠️ 缺貨清單", text: "缺貨清單" } },
+      { type: "action", action: { type: "message", label: "📖 功能說明", text: "說明" } }
     ]
   };
 
-  const messages = [{
-    type: "text",
-    text: text.substring(0, 4000),
-    quickReply: quickReplyItems
-  }];
+  // 將 Quick Reply 掛載到最後一則訊息上
+  const lastIdx = payloadMessages.length - 1;
+  payloadMessages[lastIdx].quickReply = quickReplyItems;
 
-  const url = "https://api.line.me/v2/bot/message/reply";
-  UrlFetchApp.fetch(url, {
+  if (payloadMessages[lastIdx].type === "text") {
+    payloadMessages[lastIdx].text = payloadMessages[lastIdx].text.substring(0, 4000);
+  }
+
+  const res = UrlFetchApp.fetch("https://api.line.me/v2/bot/message/reply", {
     method: "post",
     headers: {
       "Content-Type": "application/json",
       "Authorization": "Bearer " + LINE_CHANNEL_ACCESS_TOKEN
     },
-    payload: JSON.stringify({ replyToken: replyToken, messages: messages }),
+    payload: JSON.stringify({ replyToken: replyToken, messages: payloadMessages }),
     muteHttpExceptions: true
   });
+
+  if (res.getResponseCode() !== 200) {
+    console.error("LINE 回覆失敗:", res.getContentText());
+  }
 }

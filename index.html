@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>童軍庫房智慧雲端管理系統 | Scout Smart Warehouse</title>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --surface: #ffffff;
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --primary-soft: #e8f5e9;
+      --accent: #ef6c00;
+      --danger: #c62828;
+      --danger-soft: #ffebee;
+      --info: #1565c0;
+      --info-soft: #e3f2fd;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 14px;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, #144519 0%, #1b5e20 60%, #2e7d32 100%);
+      color: #fff;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      font-size: 28px;
+      background: rgba(255,255,255,0.15);
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+    }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand p { font-size: 0.8rem; color: #c8e6c9; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #69f0ae;
+    }
+    .dot.warn { background: #ffd54f; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.15s, background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-light { background: #fff; color: var(--primary); }
+    .btn-ghost { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .container {
+      max-width: 1200px;
+      margin: 22px auto;
+      padding: 0 16px 60px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 3px 10px rgba(27,94,32,0.2);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.7rem; font-weight: 800; margin-top: 4px; color: var(--primary); }
+    .kpi-val.danger { color: var(--danger); }
+    .kpi-val.info { color: var(--info); }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    /* Search & Filter */
+    .toolbar {
+      background: var(--surface);
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary-light); }
+
+    .zone-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-light);
+    }
+    .pill.out.active {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* Item Cards */
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .loc-badge {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-family: ui-monospace, monospace;
+    }
+    .status-badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .status-badge.out {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .item-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .stock-row {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+    .progress-track {
+      height: 7px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary-light);
+      border-radius: 999px;
+      transition: width 0.25s;
+    }
+    .progress-fill.out { background: var(--danger); }
+
+    .item-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* Logs & AI Panels */
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: #f9fafb; font-weight: 700; color: var(--muted); }
+
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding: 14px;
+      background: #f9fafb;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; }
+    .msg.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 460px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.2);
+    }
+    .modal h3 { font-size: 1.15rem; margin-bottom: 10px; color: var(--primary); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .form-group input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.92rem;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 120;
+    }
+    .toast.show { display: block; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🏕️</div>
+        <div>
+          <h1>童軍庫房智慧雲端管理系統</h1>
+          <p>前端 (Web + LINE Bot) × 後端 (Apps Script) × 資料庫 (Google Sheets)</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="status-pill" id="connStatus">
+          <span class="dot warn" id="connDot"></span>
+          <span id="connText">即時試算表檢視模式</span>
+        </div>
+        <button class="btn btn-light" onclick="openApiModal()">⚙️ 後端連線設定</button>
+        <button class="btn btn-ghost" onclick="refreshAllData()">🔄 重新同步</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('inventory', this)">📦 庫存總覽與借還</button>
+      <button class="tab-btn" onclick="switchTab('logs', this)">📋 借還流水紀錄</button>
+      <button class="tab-btn" onclick="switchTab('ai', this)">🧠 AI 童軍裝備顧問</button>
+      <button class="tab-btn" onclick="switchTab('line', this)">💬 LINE Bot 雙軌指南</button>
+    </div>
+
+    <!-- TAB 1: INVENTORY -->
+    <section id="tab-inventory">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">建檔器材總數</div>
+          <div class="kpi-val" id="kpiTotal">--</div>
+          <div class="kpi-sub">涵蓋 A~F 區全數裝備</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">正常在庫品項</div>
+          <div class="kpi-val" id="kpiNormal">--</div>
+          <div class="kpi-sub">可立即領用</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已全數借出 / 缺貨</div>
+          <div class="kpi-val danger" id="kpiOut">--</div>
+          <div class="kpi-sub">含備註借完品項</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">當前顯示筆數</div>
+          <div class="kpi-val info" id="kpiFiltered">--</div>
+          <div class="kpi-sub">即時搜尋過濾結果</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-row">
+          <input type="text" id="searchInput" class="search-input" placeholder="輸入器材名稱或櫃位編號（例如：虎頭鉗、A1-2、瓦斯爐、童軍繩）..." oninput="renderItems()" />
+          <input type="text" id="userNameInput" class="search-input" style="max-width: 210px;" placeholder="借還登記人姓名 / 小隊" value="網頁訪客" />
+        </div>
+        <div class="zone-pills">
+          <button class="pill active" onclick="setZone('ALL', this)">全部區域</button>
+          <button class="pill" onclick="setZone('A', this)">🔨 A區 (五金繩索)</button>
+          <button class="pill" onclick="setZone('B', this)">⛺ B區 (炊事露營)</button>
+          <button class="pill" onclick="setZone('C', this)">🍳 C區 (廚房餐飲)</button>
+          <button class="pill" onclick="setZone('D', this)">🎨 D區 (工藝耗材)</button>
+          <button class="pill" onclick="setZone('EF', this)">📁 E/F區 (教具服裝)</button>
+          <button class="pill out" onclick="setZone('OUT', this)">⚠️ 僅看缺貨清單</button>
+        </div>
+      </div>
+
+      <div class="items-grid" id="itemsGrid">
+        <div class="panel" style="grid-column: 1 / -1; text-align:center;">⏳ 正在從雲端資料庫載入童軍器材清單...</div>
+      </div>
+      <div style="text-align:center; margin-top:20px;">
+        <button class="btn btn-outline hidden" id="loadMoreBtn" onclick="showMore()">載入更多器材</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: LOGS -->
+    <section id="tab-logs" class="hidden">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h2 style="font-size:1.15rem;">📋 最新借還流水紀錄</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">與 Google 試算表「借還紀錄」工作表即時同步</p>
+          </div>
+          <button class="btn btn-primary" onclick="loadLogs()">🔄 重新整理紀錄</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>時間戳記</th>
+                <th>借用人 / 小隊</th>
+                <th>動作</th>
+                <th>器材項目</th>
+                <th>數量</th>
+                <th>備註</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody">
+              <tr><td colspan="6" style="text-align:center; color:var(--muted);">尚未連線後端寫入 API，或暫無本次操作紀錄。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI ADVISOR -->
+    <section id="tab-ai" class="hidden">
+      <div class="panel">
+        <h2 style="font-size:1.15rem; margin-bottom:4px;">🧠 AI 童軍裝備顧問 (Gemini Powered)</h2>
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">詢問露營裝備清單、生火工具、炊事配置，AI 將結合庫房現有器材給予建議。</p>
+        <div class="chat-box" id="chatBox">
+          <div class="msg bot">🏕️ 您好！我是童軍庫房 AI 顧問。您可以問我：「4人小隊露營生火需要借哪些器材？」或「下雨天搭天幕要注意什麼？」</div>
+        </div>
+        <div class="search-row" style="margin-bottom:0;">
+          <input type="text" id="aiInput" class="search-input" placeholder="輸入想詢問的童軍問題..." onkeydown="if(event.key==='Enter') askAI()" />
+          <button class="btn btn-primary" onclick="askAI()">發送提問 ✨</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LINE BOT GUIDE -->
+    <section id="tab-line" class="hidden">
+      <div class="panel">
+        <h2 style="font-size:1.15rem; margin-bottom:10px;">💬 雙軌前端架構：Web 儀表板 ＋ LINE Bot 智慧管家</h2>
+        <p style="font-size:0.9rem; color:var(--muted); margin-bottom:16px;">
+          本系統採完整三層式架構（Three-Tier Architecture）：無論在電腦前透過本網頁系統，或在營地直接打開手機 LINE 官方帳號，所有操作皆即時讀寫同一份 Google 雲端試算表資料庫。
+        </p>
+        <table>
+          <thead>
+            <tr><th>LINE 指令範例</th><th>後端處理動作</th><th>前端視覺回覆</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>查 虎頭鉗</code> / <code>查 A1-2</code></td><td>模糊搜尋試算表器材與櫃位</td><td>LINE Flex 彩色圖卡 ＋「借出 1 / 歸還 1」一鍵按鈕</td></tr>
+            <tr><td><code>借 虎頭鉗</code> / <code>還 虎頭鉗</code></td><td>扣減/回復可用數 + 寫入借還紀錄 + flush()</td><td>交易成功通知卡 ＋ 立即歸還/我的借用捷徑</td></tr>
+            <tr><td><code>我的借用</code></td><td>彙總該 LINE 用戶淨未歸還裝備</td><td>個人未歸還清單卡 ＋ 一鍵歸還按鈕</td></tr>
+            <tr><td><code>A區</code> / <code>B區</code> / <code>C區</code> / <code>D區</code></td><td>列出指定區域全數建檔器材與數量</td><td>分區清單摘要（點擊底部 Quick Reply 直接觸發）</td></tr>
+            <tr><td><code>缺貨清單</code></td><td>精準過濾可用數為 0 或備註「借完」品項</td><td>純淨缺貨清單（自動排除未標數量品項與標題列）</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- API Connection Modal -->
+  <div class="modal-backdrop" id="apiModal">
+    <div class="modal">
+      <h3>⚙️ 後端 API 連線設定</h3>
+      <p style="font-size:0.84rem; color:var(--muted); margin-bottom:12px;">
+        為了資安規範，公開 GitHub 程式碼不包含後端部署網址。您可貼上部署完成的 Google Apps Script 網址，啟用即時寫入試算表與 AI 對話（僅儲存於本機瀏覽器）。
+      </p>
+      <div class="form-group">
+        <label>後端 Web App API 網址（選填）</label>
+        <input type="url" id="apiUrlInput" placeholder="請貼上部署後的 Web App 網址" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="clearApiUrl()">清除設定（改回預覽模式）</button>
+        <button class="btn btn-outline" onclick="closeApiModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveApiUrl()">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SHEET_ID = "1narSASC-lVSBgzPSDh_T18MuwizGU7UtDv_GOXfzT4M";
+    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+    const STORAGE_KEY_API = "scout_warehouse_api_url";
+
+    let allItems = [];
+    let sessionLogs = [];
+    let currentZone = "ALL";
+    let displayLimit = 60;
+
+    // 支援網址參數 ?api=... 快速匯入設定
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const apiParam = params.get("api");
+      if (apiParam) {
+        localStorage.setItem(STORAGE_KEY_API, apiParam.trim());
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    })();
+
+    function getApiUrl() {
+      return localStorage.getItem(STORAGE_KEY_API) || "";
+    }
+
+    function updateConnectionBadge() {
+      const url = getApiUrl();
+      const dot = document.getElementById("connDot");
+      const text = document.getElementById("connText");
+      if (url) {
+        dot.classList.remove("warn");
+        text.textContent = "已連線雲端後端 (可即時寫入試算表)";
+      } else {
+        dot.classList.add("warn");
+        text.textContent = "即時試算表檢視模式 (模擬借還預覽)";
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["inventory", "logs", "ai", "line"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
+      });
+      if (tabName === "logs") loadLogs();
+    }
+
+    function openApiModal() {
+      document.getElementById("apiUrlInput").value = getApiUrl();
+      document.getElementById("apiModal").classList.add("show");
+    }
+    function closeApiModal() {
+      document.getElementById("apiModal").classList.remove("show");
+    }
+    function saveApiUrl() {
+      const val = document.getElementById("apiUrlInput").value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY_API, val);
+        showToast("✅ 已儲存後端連線設定，正在同步最新資料...");
+      }
+      closeApiModal();
+      updateConnectionBadge();
+      refreshAllData();
+    }
+    function clearApiUrl() {
+      localStorage.removeItem(STORAGE_KEY_API);
+      document.getElementById("apiUrlInput").value = "";
+      closeApiModal();
+      updateConnectionBadge();
+      showToast("ℹ️ 已切換為公開試算表即時檢視模式");
+    }
+
+    // 讀取資料：若有 GAS API 優先從 GAS 讀取，否則直接從公開 Google 試算表即時讀取
+    async function refreshAllData() {
+      updateConnectionBadge();
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=inventory`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.items)) {
+            allItems = json.items;
+            updateKPIs();
+            renderItems();
+            return;
+          }
+        } catch (err) {
+          console.warn("GAS API 讀取失敗，改用試算表公開接口:", err);
+        }
+      }
+      await loadFromPublicSheet();
+    }
+
+    async function loadFromPublicSheet() {
+      try {
+        const res = await fetch(GVIZ_URL);
+        const text = await res.text();
+        const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));
+        const rows = json.table.rows || [];
+        const parsed = [];
+
+        rows.forEach((r, idx) => {
+          const cells = r.c || [];
+          const val = i => (cells[i] && cells[i].v !== null && cells[i].v !== undefined) ? String(cells[i].v).trim() : "";
+          const loc = val(1);
+          const name = val(2);
+          if (!name && !loc) return;
+          if (name === "名稱" || loc === "編號") return;
+
+          const rawTotal = val(3);
+          const hasExplicitTotal = rawTotal !== "" && !isNaN(parseFloat(rawTotal));
+          const total = hasExplicitTotal ? parseFloat(rawTotal) : 1;
+
+          const rawLent = val(5);
+          const lent = (rawLent && rawLent !== "False" && rawLent !== "false" && !isNaN(parseFloat(rawLent))) ? parseFloat(rawLent) : 0;
+
+          const rawAvail = val(6);
+          let avail = (rawAvail && rawAvail !== "False" && rawAvail !== "false" && !isNaN(parseFloat(rawAvail))) ? parseFloat(rawAvail) : Math.max(0, total - lent);
+
+          const unit = val(4) || "個";
+          const statusStr = val(7);
+          let isOut = false;
+          let status = "🟢 正常";
+
+          if (statusStr.includes("借完") || statusStr.includes("已全數借出") || statusStr.includes("已拿走")) {
+            isOut = true;
+            status = "🔴 已全數借出";
+            if (avail > 0 && lent === 0) avail = 0;
+          } else if (hasExplicitTotal && total > 0 && avail <= 0) {
+            isOut = true;
+            status = "🔴 已全數借出";
+          } else if (statusStr.includes("待修")) {
+            status = "🟡 待修中";
+          }
+
+          parsed.push({
+            rowIdx: idx + 1,
+            location: loc,
+            name: name,
+            total: total,
+            lent: lent,
+            available: avail,
+            unit: unit,
+            status: status,
+            isOut: isOut
+          });
+        });
+
+        allItems = parsed;
+        updateKPIs();
+        renderItems();
+      } catch (e) {
+        document.getElementById("itemsGrid").innerHTML = `<div class="panel" style="grid-column:1/-1; color:var(--danger);">❌ 無法讀取雲端試算表，請確認網路連線。</div>`;
+      }
+    }
+
+    function updateKPIs() {
+      const total = allItems.length;
+      const out = allItems.filter(i => i.isOut).length;
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiNormal").textContent = total - out;
+      document.getElementById("kpiOut").textContent = out;
+    }
+
+    function setZone(zone, btn) {
+      currentZone = zone;
+      displayLimit = 60;
+      document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderItems();
+    }
+
+    function showMore() {
+      displayLimit += 60;
+      renderItems();
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById("searchInput").value.trim().toUpperCase();
+      return allItems.filter(it => {
+        if (currentZone === "OUT" && !it.isOut) return false;
+        if (currentZone === "EF") {
+          const c = it.location.charAt(0).toUpperCase();
+          if (c !== "E" && c !== "F") return false;
+        } else if (["A", "B", "C", "D"].includes(currentZone)) {
+          if (!it.location.toUpperCase().startsWith(currentZone)) return false;
+        }
+        if (q) {
+          return it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q);
+        }
+        return true;
+      });
+    }
+
+    function renderItems() {
+      const filtered = getFilteredItems();
+      document.getElementById("kpiFiltered").textContent = filtered.length;
+      const grid = document.getElementById("itemsGrid");
+      const loadMoreBtn = document.getElementById("loadMoreBtn");
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="panel" style="grid-column: 1 / -1; text-align:center; color:var(--muted);">🔍 找不到符合條件的器材。</div>`;
+        loadMoreBtn.classList.add("hidden");
+        return;
+      }
+
+      const slice = filtered.slice(0, displayLimit);
+      loadMoreBtn.classList.toggle("hidden", filtered.length <= displayLimit);
+
+      grid.innerHTML = slice.map(it => {
+        const pct = it.total > 0 ? Math.min(100, Math.round((it.available / it.total) * 100)) : 0;
+        const safeKey = encodeURIComponent(`${it.location}_${it.name}`);
+        return `
+          <div class="item-card">
+            <div>
+              <div class="item-head">
+                <span class="loc-badge">${escapeHtml(it.location || "未編號")}</span>
+                <span class="status-badge ${it.isOut ? "out" : ""}">${escapeHtml(it.status)}</span>
+              </div>
+              <div class="item-title">${escapeHtml(it.name)}</div>
+              <div class="stock-row">
+                <span>現存可用：<strong>${it.available}</strong> ${escapeHtml(it.unit)}</span>
+                <span>總量 ${it.total} (借出 ${it.lent})</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${it.isOut ? "out" : ""}" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="item-actions">
+              <button class="btn btn-primary" ${it.available <= 0 ? "disabled" : ""} onclick="doTransaction('${safeKey}', 'borrow')">📤 借出 1</button>
+              <button class="btn btn-outline" onclick="doTransaction('${safeKey}', 'return')">📥 歸還 1</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function doTransaction(encodedKey, action) {
+      const key = decodeURIComponent(encodedKey);
+      const user = document.getElementById("userNameInput").value.trim() || "網頁端夥伴";
+      const apiUrl = getApiUrl();
+
+      if (apiUrl) {
+        showToast("⏳ 正在同步寫入雲端試算表...");
+        try {
+          const url = `${apiUrl}?action=${action}&keyword=${encodeURIComponent(key)}&qty=1&user=${encodeURIComponent(user)}`;
+          const res = await fetch(url, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success) {
+            showToast(`✅ ${action === "borrow" ? "借出" : "歸還"}成功！試算表已同步更新`);
+            await refreshAllData();
+          } else {
+            showToast("⚠️ " + (json.message || "操作未完成"));
+          }
+          return;
+        } catch (err) {
+          showToast("❌ 後端連線失敗，請檢查 API 設定");
+          return;
+        }
+      }
+
+      // 預覽模式 (無後端寫入網址時，供展示與互動體驗)
+      const [loc, ...rest] = key.split("_");
+      const name = rest.join("_");
+      const target = allItems.find(it => it.location === loc && it.name === name);
+      if (!target) return;
+
+      if (action === "borrow") {
+        if (target.available <= 0) {
+          showToast("🔴 無法借出：現存可用數為 0！");
+          return;
+        }
+        target.available -= 1;
+        target.lent += 1;
+      } else {
+        if (target.lent <= 0 && target.available >= target.total) {
+          showToast("⚠️ 庫存已滿額，無需重複歸還！");
+          return;
+        }
+        target.available = Math.min(target.total, target.available + 1);
+        target.lent = Math.max(0, target.lent - 1);
+      }
+
+      target.isOut = target.available <= 0;
+      target.status = target.isOut ? "🔴 已全數借出" : "🟢 正常";
+
+      sessionLogs.unshift({
+        timestamp: new Date().toLocaleString("zh-TW"),
+        user: user + " (預覽)",
+        action: action === "borrow" ? "借出" : "歸還",
+        item: key,
+        qty: 1,
+        note: "網頁預覽模式操作"
+      });
+
+      updateKPIs();
+      renderItems();
+      showToast(`✨ [預覽] ${action === "borrow" ? "借出" : "歸還"}「${name}」成功！(設定後端 API 即可寫入真實試算表)`);
+    }
+
+    async function loadLogs() {
+      const apiUrl = getApiUrl();
+      const tbody = document.getElementById("logsBody");
+      let rows = sessionLogs;
+
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=logs`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.logs)) {
+            rows = json.logs;
+          }
+        } catch (e) {}
+      }
+
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">目前尚無借還紀錄（請先進行一次借出/歸還操作，或於右上角設定後端 API）。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.timestamp)}</td>
+          <td>${escapeHtml(r.user)}</td>
+          <td><strong>${escapeHtml(r.action)}</strong></td>
+          <td>${escapeHtml(r.item)}</td>
+          <td>${escapeHtml(r.qty)}</td>
+          <td>${escapeHtml(r.note)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function askAI() {
+      const input = document.getElementById("aiInput");
+      const q = input.value.trim();
+      if (!q) return;
+
+      const box = document.getElementById("chatBox");
+      box.innerHTML += `<div class="msg user">${escapeHtml(q)}</div>`;
+      input.value = "";
+      box.scrollTop = box.scrollHeight;
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        const user = document.getElementById("userNameInput").value.trim() || "網頁端夥伴";
+        const loadingEl = document.createElement("div");
+        loadingEl.className = "msg bot";
+        loadingEl.textContent = "⏳ Gemini AI 正在思考中...";
+        box.appendChild(loadingEl);
+        box.scrollTop = box.scrollHeight;
+
+        try {
+          const res = await fetch(`${apiUrl}?action=ask&q=${encodeURIComponent(q)}&user=${encodeURIComponent(user)}`, { redirect: "follow" });
+          const json = await res.json();
+          loadingEl.textContent = json.reply || "收到您的訊息！";
+        } catch (e) {
+          loadingEl.textContent = "❌ 無法連線到 AI 後端，請確認 API 設定。";
+        }
+        box.scrollTop = box.scrollHeight;
+        return;
+      }
+
+      // 若未設定 GAS URL，根據試算表關鍵字給出智慧推薦
+      const matches = allItems.filter(it => q.includes(it.name) || (q.includes("火") && (it.name.includes("爐") || it.name.includes("火"))) || (q.includes("繩") && it.name.includes("繩"))).slice(0, 5);
+      let reply = "💡 （目前為免 API 檢視模式，以下為您從即時資料庫檢索的相關裝備）：\n";
+      if (matches.length > 0) {
+        reply += matches.map(m => `• [${m.location}] ${m.name}（現存 ${m.available} ${m.unit}）`).join("\n");
+        reply += "\n\n👉 設定後端 GAS API 後即可啟用完整 Gemini AI 生成式問答！";
+      } else {
+        reply = "ℹ️ 目前尚未連線後端 GAS API，請於右上角「⚙️ 後端連線設定」填入您的 Apps Script 網址即可啟用 Gemini AI 對話，或前往「庫存總覽」直接查詢 800+ 項真實裝備！";
+      }
+      box.innerHTML += `<div class="msg bot">${escapeHtml(reply)}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // 啟動初始化
+    refreshAllData();
+  </script>
+</body>
+</html>
