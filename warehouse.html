@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🏢 日常庫房管理系統（營隊外時間）— 童軍智慧雲端平台</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --surface: #ffffff;
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --primary-soft: #e8f5e9;
+      --accent: #ef6c00;
+      --accent-soft: #fff3e0;
+      --danger: #c62828;
+      --danger-soft: #ffebee;
+      --warn: #f59e0b;
+      --warn-soft: #fef3c7;
+      --info: #1565c0;
+      --info-soft: #e3f2fd;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 14px;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #123c17 0%, #1b5e20 55%, #2e7d32 100%);
+      color: #fff;
+      padding: 14px 20px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      font-size: 26px;
+      background: rgba(255,255,255,0.16);
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      display: grid; place-items: center;
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 800; }
+    .brand p { font-size: 0.78rem; color: #c8e6c9; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-pill {
+      font-size: 0.76rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #69f0ae; }
+    .dot.warn { background: #ffd54f; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.15s, background 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-light { background: #fff; color: var(--primary); }
+    .btn-ghost { background: rgba(255,255,255,0.16); color: #fff; }
+    .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .badge-count {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .container { max-width: 1280px; margin: 20px auto; padding: 0 16px 70px; }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 3px 10px rgba(27,94,32,0.22);
+    }
+
+    /* Cards & Panels */
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.6rem; font-weight: 800; margin-top: 2px; color: var(--primary); }
+    .kpi-val.danger { color: var(--danger); }
+    .kpi-val.warn { color: var(--accent); }
+    .kpi-val.info { color: var(--info); }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); }
+
+    /* Search & Filter */
+    .search-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .input {
+      flex: 1; min-width: 200px;
+      padding: 9px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+      background: #fff;
+    }
+    .input:focus { border-color: var(--primary-light); }
+
+    .zone-pills { display: flex; gap: 7px; flex-wrap: wrap; }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-light); }
+    .pill.out.active { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+
+    /* Item Cards */
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .loc-badge {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.76rem;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-family: ui-monospace, monospace;
+      cursor: pointer;
+    }
+    .status-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .status-badge.out { background: var(--danger-soft); color: var(--danger); }
+    .status-badge.warn { background: var(--warn-soft); color: #92400e; }
+    .item-title { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .stock-row { font-size: 0.82rem; color: var(--muted); display: flex; justify-content: space-between; margin-top: 4px; }
+    .progress-track { height: 6px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-top: 5px; }
+    .progress-fill { height: 100%; background: var(--primary-light); border-radius: 999px; }
+    .progress-fill.out { background: var(--danger); }
+    .card-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .card-btns .btn { flex: 1; min-width: 72px; }
+
+    /* Interactive Warehouse Map */
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .map-layout { grid-template-columns: 1fr; }
+    }
+    .svg-wrap {
+      background: #f8faf9;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+    .cab-shape {
+      cursor: pointer;
+      transition: filter 0.2s, transform 0.15s;
+    }
+    .cab-shape:hover { filter: brightness(0.95); }
+    .cab-selected {
+      stroke: #ef6c00 !important;
+      stroke-width: 4.5 !important;
+      filter: drop-shadow(0 0 10px rgba(239, 108, 0, 0.45));
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -28; }
+    }
+    .nav-path {
+      fill: none;
+      stroke: #ef6c00;
+      stroke-width: 5;
+      stroke-dasharray: 10 6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      animation: dashMove 1s linear infinite;
+    }
+    .box-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 3px;
+    }
+    .box-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .box-chip.has-out { border-color: #fca5a5; background: #fef2f2; color: var(--danger); }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f9fafb; font-weight: 700; color: var(--muted); }
+
+    /* Chat & AI */
+    .chat-box {
+      display: flex; flex-direction: column; gap: 10px;
+      max-height: 400px; overflow-y: auto;
+      padding: 14px; background: #f9fafb;
+      border-radius: 12px; border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; }
+    .msg.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+
+    /* QR Grid & Print */
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .qr-card {
+      background: #fff;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .qr-box-code { font-weight: 800; font-size: 1.05rem; color: var(--primary); margin-top: 6px; }
+    .qr-box-items { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+
+    /* Express Box Banner (?box=A1-2) */
+    .express-banner {
+      background: linear-gradient(135deg, #ef6c00, #f57c00);
+      color: #fff;
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+
+    /* Modals & Toast */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 16px;
+      max-width: 500px; width: 100%;
+      padding: 22px; box-shadow: 0 18px 40px rgba(0,0,0,0.2);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { font-size: 1.15rem; margin-bottom: 10px; color: var(--primary); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 9px 12px;
+      border: 1.5px solid var(--border); border-radius: 9px; font-size: 0.9rem;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #1f2937; color: #fff;
+      padding: 12px 18px; border-radius: 10px;
+      font-size: 0.88rem; box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      display: none; z-index: 120; max-width: 380px;
+    }
+    .toast.show { display: block; }
+    .hidden { display: none !important; }
+
+    @media print {
+      header, .tabs, .no-print { display: none !important; }
+      body { background: #fff; }
+      .panel { box-shadow: none; border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🏢</div>
+        <div>
+          <h1>童軍日常庫房管理系統 <span style="font-size:0.75rem; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:999px; vertical-align:middle;">營隊外時間</span></h1>
+          <p>互動倉庫地圖 × 庫存借還 × 裝備健檢中心 × QR 標籤列印 × CRUD 盤點</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="status-pill" id="connStatus">
+          <span class="dot warn" id="connDot"></span>
+          <span id="connText">即時試算表檢視模式</span>
+        </div>
+        <a href="index.html" class="btn btn-ghost" style="text-decoration:none;">🏠 首頁</a>
+        <a href="camp.html" class="btn btn-accent" style="text-decoration:none;">🏕️ 切換至營隊模式</a>
+        <a href="camp.html#basket" class="btn btn-light" style="text-decoration:none;" title="前往營隊端整批領用裝備籃">
+          🎒 裝備籃 <span class="badge-count" id="basketCount" style="background:var(--primary); color:#fff;">0</span>
+        </a>
+        <button class="btn btn-light" onclick="openApiModal()">⚙️ API 連線</button>
+        <button class="btn btn-ghost" onclick="refreshAllData()">🔄 同步</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- QR 掃碼專頁橫幅 -->
+    <div id="expressBoxBanner" class="express-banner hidden">
+      <div>
+        <h2 style="font-size:1.15rem;">📱 QR Code 箱體快速領用模式：<span id="expressBoxCode"></span></h2>
+        <p style="font-size:0.84rem; opacity:0.92;">您已透過掃碼進入該器材箱專屬頁面，可直接點選下方物品借出或歸還！</p>
+      </div>
+      <button class="btn btn-light" onclick="clearExpressBox()">顯示全部庫房</button>
+    </div>
+
+    <!-- 主導覽列（營隊外：日常庫房 6 大模組） -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnMap" onclick="switchTab('map', this)">🗺️ 倉庫互動地圖</button>
+      <button class="tab-btn" id="tabBtnInv" onclick="switchTab('inventory', this)">📦 庫存與借還</button>
+      <button class="tab-btn" id="tabBtnHealth" onclick="switchTab('health', this)">🩺 裝備健檢中心</button>
+      <button class="tab-btn" id="tabBtnQr" onclick="switchTab('qr', this)">📱 QR 標籤列印</button>
+      <button class="tab-btn" id="tabBtnAdmin" onclick="switchTab('admin', this)">✏️ 庫房管理 CRUD</button>
+      <button class="tab-btn" id="tabBtnLogs" onclick="switchTab('logs', this)">📋 借還紀錄</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 1: 倉庫互動平面圖導航 (依照手繪平面圖精確繪製) -->
+    <!-- =================================================================== -->
+    <section id="tab-map">
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="search-row" style="margin-bottom:8px;">
+          <input type="text" id="mapSearchInput" class="input" placeholder="🔍 在地圖上尋找任何裝備（輸入：虎頭鉗、瓦斯爐、營燈、A1-2...）" oninput="onMapSearch()" />
+          <button class="btn btn-primary" onclick="onMapSearch()">🧭 啟動尋物路線導航</button>
+          <button class="btn btn-outline" onclick="clearMapRoute()">清除路線</button>
+        </div>
+        <div id="mapNavHint" style="font-size:0.86rem; color:var(--primary); font-weight:600;">
+          💡 點選下方平面圖上的任意櫃位（A～F 櫃），即可透視該櫃每一排、每一箱的裝備清單；或輸入器材名稱顯示從「單向出入口」出發的取物路線！
+        </div>
+      </div>
+
+      <div class="map-layout">
+        <!-- SVG 倉庫真實平面圖 -->
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <h2 style="font-size:1.08rem;">📐 童軍倉庫平面互動圖 (依實景配置繪製)</h2>
+            <div style="font-size:0.75rem; color:var(--muted);">
+              🟢 正常 &nbsp; 🟡 含待修/待盤點 &nbsp; 🔴 含缺貨品項
+            </div>
+          </div>
+
+          <div class="svg-wrap">
+            <svg id="warehouseSvg" viewBox="0 0 920 440" width="100%" xmlns="http://www.w3.org/2000/svg">
+              <!-- 背景格線 -->
+              <defs>
+                <pattern id="gridPattern" width="25" height="25" patternUnits="userSpaceOnUse">
+                  <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#e5ebe7" stroke-width="1"/>
+                </pattern>
+                <marker id="arrowHead" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+                  <path d="M 0 1 L 8 4 L 0 7 z" fill="#ef6c00" />
+                </marker>
+              </defs>
+
+              <!-- 地板與外牆 -->
+              <rect x="30" y="30" width="860" height="380" fill="url(#gridPattern)" stroke="#334155" stroke-width="3" />
+              <!-- 單向出入口開口 (右邊 AC 中間與 A 旁空白處) -->
+              <line x1="890" y1="205" x2="890" y2="410" stroke="#f8faf9" stroke-width="5" />
+              <rect x="875" y="210" width="30" height="190" fill="#fff3e0" opacity="0.55" />
+              <text x="895" y="295" font-size="13" font-weight="800" fill="#e65100" text-anchor="middle" writing-mode="tb">🚪 單向出入口</text>
+
+              <!-- 走道標示 -->
+              <text x="540" y="268" font-size="13" fill="#94a3b8" font-weight="700" text-anchor="middle" letter-spacing="4">── 中 央 動 線 走 道 ──</text>
+
+              <!-- F櫃 (左側整條直立，與 E 櫃間留空隙) -->
+              <g class="cab-shape" id="cab-F" onclick="selectCabinet('F')">
+                <rect x="30" y="30" width="90" height="380" rx="4" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" />
+                <text x="75" y="205" font-size="22" font-weight="800" fill="#1b5e20" text-anchor="middle">F 櫃</text>
+                <text id="stat-F" x="75" y="232" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">-- 項</text>
+              </g>
+
+              <!-- D櫃 (上方左側，緊鄰 F 櫃，右邊與牆相隔小段空隙) -->
+              <g class="cab-shape" id="cab-D" onclick="selectCabinet('D')">
+                <rect x="120" y="30" width="185" height="95" rx="4" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" />
+                <text x="212" y="72" font-size="21" font-weight="800" fill="#1b5e20" text-anchor="middle">D 櫃</text>
+                <text id="stat-D" x="212" y="98" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">工藝/耗材</text>
+              </g>
+
+              <!-- 中間分隔牆 (將 D 與 B 分成兩區) -->
+              <g id="wall-divider">
+                <rect x="325" y="30" width="28" height="190" fill="#64748b" stroke="#334155" stroke-width="2" />
+                <text x="339" y="130" font-size="14" font-weight="800" fill="#ffffff" text-anchor="middle" writing-mode="tb">隔間牆</text>
+              </g>
+
+              <!-- B櫃 (L 型，左端靠牆，右端與 C 櫃之間留空隙) -->
+              <g class="cab-shape" id="cab-B" onclick="selectCabinet('B')">
+                <path d="M 353 30 H 755 V 135 H 460 V 215 H 353 Z" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" stroke-linejoin="round" />
+                <text x="530" y="80" font-size="22" font-weight="800" fill="#1b5e20" text-anchor="middle">B 櫃 (L型)</text>
+                <text id="stat-B" x="530" y="106" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">炊事/露營</text>
+              </g>
+
+              <!-- C櫃 (右上方直立，左邊與 B 櫃有空隙) -->
+              <g class="cab-shape" id="cab-C" onclick="selectCabinet('C')">
+                <rect x="785" y="30" width="105" height="175" rx="4" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" />
+                <text x="837" y="108" font-size="21" font-weight="800" fill="#1b5e20" text-anchor="middle">C 櫃</text>
+                <text id="stat-C" x="837" y="134" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">廚房餐具</text>
+              </g>
+
+              <!-- E櫃 (下方左側，與 F 櫃有空隙，與 A 櫃之間有走道) -->
+              <g class="cab-shape" id="cab-E" onclick="selectCabinet('E')">
+                <rect x="155" y="315" width="145" height="95" rx="4" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" />
+                <text x="227" y="357" font-size="21" font-weight="800" fill="#1b5e20" text-anchor="middle">E 櫃</text>
+                <text id="stat-E" x="227" y="383" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">教材/服裝</text>
+              </g>
+
+              <!-- A櫃 (下方右側，靠底牆) -->
+              <g class="cab-shape" id="cab-A" onclick="selectCabinet('A')">
+                <rect x="430" y="315" width="360" height="95" rx="4" fill="#e8f5e9" stroke="#1b5e20" stroke-width="2.5" />
+                <text x="610" y="357" font-size="22" font-weight="800" fill="#1b5e20" text-anchor="middle">A 櫃</text>
+                <text id="stat-A" x="610" y="383" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">五金/繩索</text>
+              </g>
+
+              <!-- 尋物導航動畫路徑 -->
+              <path id="navRoutePath" class="nav-path hidden" d="" marker-end="url(#arrowHead)" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 櫃位層架與箱號透視面板 -->
+        <div class="panel" id="cabinetInspector">
+          <h3 style="font-size:1.08rem; color:var(--primary); margin-bottom:6px;" id="inspectorTitle">📦 請點選左側地圖櫃位</h3>
+          <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;" id="inspectorSub">
+            編號邏輯：英文字母＝櫃名 ｜ 第一組數字＝第幾排 ｜ 橫槓後數字＝該排第幾個箱子
+          </p>
+          <div id="rowTabsArea" style="margin-bottom:10px;"></div>
+          <div id="boxChipsArea" style="margin-bottom:12px;"></div>
+          <div id="boxItemsArea" style="max-height:360px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 2: 庫存總覽與單品借還 -->
+    <!-- =================================================================== -->
+    <section id="tab-inventory" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">建檔器材總數</div>
+          <div class="kpi-val" id="kpiTotal">--</div>
+          <div class="kpi-sub">涵蓋 A～F 區全數裝備</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">正常在庫品項</div>
+          <div class="kpi-val" id="kpiNormal">--</div>
+          <div class="kpi-sub">可立即領用</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已全數借出 / 缺貨</div>
+          <div class="kpi-val danger" id="kpiOut">--</div>
+          <div class="kpi-sub">含備註借完品項</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">待修 / 待盤點警示</div>
+          <div class="kpi-val warn" id="kpiHealth">--</div>
+          <div class="kpi-sub">可至健檢中心查看</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="search-row">
+          <input type="text" id="searchInput" class="input" placeholder="輸入器材名稱或櫃位編號（例如：虎頭鉗、A1-2、瓦斯爐、童軍繩）..." oninput="renderItems()" />
+          <input type="text" id="userNameInput" class="input" style="max-width:210px;" placeholder="登記借還人姓名 / 小隊" value="網頁訪客" />
+        </div>
+        <div class="zone-pills">
+          <button class="pill active" onclick="setZone('ALL', this)">全部區域</button>
+          <button class="pill" onclick="setZone('A', this)">🔨 A區 (五金繩索)</button>
+          <button class="pill" onclick="setZone('B', this)">⛺ B區 (炊事露營)</button>
+          <button class="pill" onclick="setZone('C', this)">🍳 C區 (廚房餐飲)</button>
+          <button class="pill" onclick="setZone('D', this)">🎨 D區 (工藝耗材)</button>
+          <button class="pill" onclick="setZone('E', this)">📦 E區 (教具衣物)</button>
+          <button class="pill" onclick="setZone('F', this)">🎨 F區 (美術教材)</button>
+          <button class="pill out" onclick="setZone('OUT', this)">⚠️ 僅看缺貨清單</button>
+        </div>
+      </div>
+
+      <div class="items-grid" id="itemsGrid">
+        <div class="panel" style="grid-column:1/-1; text-align:center;">⏳ 正在載入雲端資料庫...</div>
+      </div>
+      <div style="text-align:center; margin-top:18px;">
+        <button class="btn btn-outline hidden" id="loadMoreBtn" onclick="showMore()">載入更多器材</button>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 3: 活動裝備籃與露營成套借還 -->
+    <!-- =================================================================== -->
+    <section id="tab-health" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">⏰ 標記效期物資</div>
+          <div class="kpi-val info" id="healthExpCount">--</div>
+          <div class="kpi-sub">食材與過期年份監測</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🔧 待修 / 損壞裝備</div>
+          <div class="kpi-val danger" id="healthRepairCount">--</div>
+          <div class="kpi-sub">含待修、壞掉標記</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📋 數量待盤點確認</div>
+          <div class="kpi-val warn" id="healthAuditCount">--</div>
+          <div class="kpi-sub">空白、? 或 N 之項目</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="zone-pills" style="margin-bottom:14px;">
+          <button class="pill active" onclick="renderHealthTab('repair', this)">🔧 損壞與待修清單</button>
+          <button class="pill" onclick="renderHealthTab('expiry', this)">⏰ 食材效期監控</button>
+          <button class="pill" onclick="renderHealthTab('audit', this)">📋 數量待盤點補登</button>
+        </div>
+        <div id="healthContent"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 5: QR Code 貼紙標籤產生器 -->
+    <!-- =================================================================== -->
+    <section id="tab-qr" class="hidden">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;" class="no-print">
+          <div>
+            <h2 style="font-size:1.15rem;">📱 櫃箱專屬 QR Code 貼紙產生器</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">列印貼在各裝備箱上，手機掃描即刻跳轉至該箱快速借還專頁！</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="qrZoneSelect" class="input" style="min-width:160px;" onchange="generateQrCards()">
+              <option value="A">🔨 A 櫃箱貼紙</option>
+              <option value="B">⛺ B 櫃箱貼紙</option>
+              <option value="C">🍳 C 櫃箱貼紙</option>
+              <option value="D">🎨 D 櫃箱貼紙</option>
+              <option value="E">📦 E 櫃箱貼紙</option>
+              <option value="F">🎨 F 櫃箱貼紙</option>
+            </select>
+            <button class="btn btn-primary" onclick="window.print()">🖨️ 列印標籤貼紙</button>
+          </div>
+        </div>
+        <div class="qr-grid" id="qrGrid"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 6: 庫房管理後台 CRUD (新增 / 修改 / 報修 / CSV 匯出) -->
+    <!-- =================================================================== -->
+    <section id="tab-admin" class="hidden">
+      <div class="panel" style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2 style="font-size:1.15rem;">✏️ 庫房器材管理後台 (完整 CRUD 增修盤點)</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">支援直接於網頁新增器材建檔、修改現存數量、標記待修與匯出完整 CSV 盤點報表。</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline" onclick="exportInventoryCsv()">📥 匯出全部庫存 CSV</button>
+            <button class="btn btn-outline" onclick="exportLogsCsv()">📥 匯出借還紀錄 CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-layout">
+        <!-- 新增器材表單 -->
+        <div class="panel">
+          <h3 style="font-size:1.05rem; color:var(--primary); margin-bottom:12px;">➕ 新增器材建檔 (Create)</h3>
+          <div class="form-group">
+            <label>櫃位編號（依邏輯：櫃名+排數-箱號）</label>
+            <input type="text" id="addLoc" placeholder="例如：A1-2" />
+          </div>
+          <div class="form-group">
+            <label>器材名稱</label>
+            <input type="text" id="addName" placeholder="例如：LED 頭燈" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label>建檔總數量</label>
+              <input type="number" id="addTotal" value="1" min="0" />
+            </div>
+            <div class="form-group">
+              <label>單位</label>
+              <input type="text" id="addUnit" value="個" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>初始狀態</label>
+            <select id="addStatus">
+              <option value="🟢 正常">🟢 正常</option>
+              <option value="🟡 待修中">🟡 待修中</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="submitNewItem()">💾 新增寫入資料庫</button>
+        </div>
+
+        <!-- 盤點與修改現有器材 -->
+        <div class="panel">
+          <h3 style="font-size:1.05rem; color:var(--info); margin-bottom:12px;">📝 修改 / 盤點現有器材 (Update)</h3>
+          <div class="form-group">
+            <label>搜尋欲修改的器材</label>
+            <input type="text" id="editSearch" placeholder="輸入品名或櫃位快速帶入（例如：虎頭鉗）..." oninput="renderEditSuggestions()" />
+          </div>
+          <div id="editSuggestions" style="margin-bottom:10px;"></div>
+          <input type="hidden" id="editRowIdx" />
+          <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+            <div class="form-group"><label>櫃位</label><input type="text" id="editLoc" /></div>
+            <div class="form-group"><label>名稱</label><input type="text" id="editName" /></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+            <div class="form-group"><label>總數量</label><input type="number" id="editTotal" min="0" /></div>
+            <div class="form-group"><label>已借出</label><input type="number" id="editLent" min="0" /></div>
+            <div class="form-group"><label>單位</label><input type="text" id="editUnit" /></div>
+          </div>
+          <div class="form-group">
+            <label>狀態標籤</label>
+            <select id="editStatus">
+              <option value="🟢 正常">🟢 正常</option>
+              <option value="🟡 待修中">🟡 待修中</option>
+              <option value="🔴 已全數借出">🔴 已全數借出</option>
+            </select>
+          </div>
+          <button class="btn btn-info" style="width:100%;" onclick="submitUpdateItem()">✅ 儲存修改至試算表</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MODULE 7: AI 智慧配裝師 -->
+    <!-- =================================================================== -->
+    <section id="tab-logs" class="hidden">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h2 style="font-size:1.15rem;">📋 最新借還流水紀錄</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">與 Google 試算表「借還紀錄」工作表即時同步</p>
+          </div>
+          <button class="btn btn-primary" onclick="loadLogs()">🔄 重新整理紀錄</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>時間戳記</th><th>登記人員 / 小隊</th><th>動作</th><th>器材項目</th><th>數量</th><th>備註 / 活動名稱</th></tr>
+            </thead>
+            <tbody id="logsBody">
+              <tr><td colspan="6" style="text-align:center; color:var(--muted);">尚未連線後端 API，或暫無紀錄。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <!-- =================================================================== -->
+    <!-- MODULE 9: 營隊三位一體指揮中心 (總召細流 × 教案請料 × 事務長備料) -->
+    <!-- =================================================================== -->
+  </main>
+
+  <!-- API 連線設定視窗 -->
+  <div class="modal-backdrop" id="apiModal">
+    <div class="modal">
+      <h3>⚙️ 後端 API 連線設定</h3>
+      <p style="font-size:0.83rem; color:var(--muted); margin-bottom:12px;">
+        為符合資安規範，GitHub 公開程式碼不含私有端點網址。貼入部署好的 Google Apps Script 網頁應用程式網址（僅保存於您的瀏覽器本機），即可開啟「即時寫入、整批借還、CRUD 新增修改與 Gemini AI 對話」！
+      </p>
+      <div class="form-group">
+        <label>後端 Web App API 網址（選填）</label>
+        <input type="url" id="apiUrlInput" placeholder="請貼上部署後的 Web App 網址" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="clearApiUrl()">切回檢視模式</button>
+        <button class="btn btn-outline" onclick="closeApiModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveApiUrl()">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SHEET_ID = "1narSASC-lVSBgzPSDh_T18MuwizGU7UtDv_GOXfzT4M";
+    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+    const STORAGE_KEY_API = "scout_warehouse_api_url";
+    const STORAGE_KEY_BASKET = "scout_warehouse_basket";
+
+    let allItems = [];
+    let sessionLogs = [];
+    let basket = JSON.parse(localStorage.getItem(STORAGE_KEY_BASKET) || "[]");
+    let currentZone = "ALL";
+    let expressBoxFilter = "";
+    let pendingLocateCode = "";
+    let pendingLocateName = "";
+    let displayLimit = 60;
+    let selectedMapCab = "";
+    let selectedMapRow = "";
+    let selectedMapBox = "";
+
+    // 處理 URL 參數 (?api=...、?box=A1-2、?locate=A1-2&item=...)
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const apiParam = params.get("api");
+      if (apiParam) {
+        localStorage.setItem(STORAGE_KEY_API, apiParam.trim());
+      }
+      const boxParam = params.get("box");
+      if (boxParam) {
+        expressBoxFilter = boxParam.trim().toUpperCase();
+      }
+      const locateParam = params.get("locate");
+      if (locateParam) {
+        pendingLocateCode = locateParam.trim().toUpperCase();
+        pendingLocateName = (params.get("item") || locateParam).trim();
+      }
+      if (apiParam) {
+        const keep = new URLSearchParams();
+        if (expressBoxFilter) keep.set("box", expressBoxFilter);
+        if (pendingLocateCode) keep.set("locate", pendingLocateCode);
+        if (pendingLocateName && pendingLocateCode) keep.set("item", pendingLocateName);
+        const qs = keep.toString();
+        window.history.replaceState({}, document.title, window.location.pathname + (qs ? "?" + qs : ""));
+      }
+    })();
+
+    function getApiUrl() {
+      return localStorage.getItem(STORAGE_KEY_API) || "";
+    }
+
+    function updateConnectionBadge() {
+      const url = getApiUrl();
+      const dot = document.getElementById("connDot");
+      const text = document.getElementById("connText");
+      if (url) {
+        dot.classList.remove("warn");
+        text.textContent = "已連線後端 (可即時寫入試算表)";
+      } else {
+        dot.classList.add("warn");
+        text.textContent = "即時試算表檢視模式";
+      }
+    }
+
+    function updateBasketBadge() {
+      const count = basket.reduce((s, b) => s + (b.qty || 1), 0);
+      const el = document.getElementById("basketCount");
+      if (el) el.textContent = count;
+      localStorage.setItem(STORAGE_KEY_BASKET, JSON.stringify(basket));
+    }
+
+    function addToBasket(encodedKey, qty = 1) {
+      const decoded = decodeURIComponent(encodedKey);
+      const sepIdx = decoded.indexOf("_");
+      const loc = decoded.substring(0, sepIdx);
+      const name = decoded.substring(sepIdx + 1);
+      const item = allItems.find(it => it.location === loc && it.name === name);
+      if (!item) return;
+
+      const key = loc + " " + name;
+      const existing = basket.find(b => b.location === loc && b.name === name);
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        basket.push({ key: key, location: loc, name: name, qty: qty, unit: item.unit });
+      }
+      updateBasketBadge();
+      showToast(`🎒 已將「[${loc}] ${name}」加入裝備籃（可點右上角前往營隊端整批領用）`);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3400);
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      ["map", "inventory", "health", "qr", "admin", "logs"].forEach(id => {
+        const el = document.getElementById("tab-" + id);
+        if (el) el.classList.toggle("hidden", id !== tabName);
+      });
+      if (tabName === "logs") loadLogs();
+      if (tabName === "health") renderHealthTab("repair");
+      if (tabName === "qr") generateQrCards();
+    }
+
+    function openApiModal() {
+      document.getElementById("apiUrlInput").value = getApiUrl();
+      document.getElementById("apiModal").classList.add("show");
+    }
+    function closeApiModal() {
+      document.getElementById("apiModal").classList.remove("show");
+    }
+    function saveApiUrl() {
+      const val = document.getElementById("apiUrlInput").value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY_API, val);
+        showToast("✅ 已儲存後端連線設定，正在同步資料...");
+      }
+      closeApiModal();
+      updateConnectionBadge();
+      refreshAllData();
+    }
+    function clearApiUrl() {
+      localStorage.removeItem(STORAGE_KEY_API);
+      document.getElementById("apiUrlInput").value = "";
+      closeApiModal();
+      updateConnectionBadge();
+      showToast("ℹ️ 已切換回檢視預覽模式");
+    }
+
+    // 資料載入與同步
+    // -----------------------------------------------------------------------
+    async function refreshAllData() {
+      updateConnectionBadge();
+      updateBasketBadge();
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=inventory`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.items)) {
+            allItems = json.items;
+            afterDataLoaded();
+            return;
+          }
+        } catch (err) {
+          console.warn("GAS API 讀取異常，改用試算表公開接口:", err);
+        }
+      }
+      await loadFromPublicSheet();
+    }
+
+    async function loadFromPublicSheet() {
+      try {
+        const res = await fetch(GVIZ_URL);
+        const text = await res.text();
+        const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));
+        const rows = json.table.rows || [];
+        const parsed = [];
+
+        rows.forEach((r, idx) => {
+          const cells = r.c || [];
+          const val = i => (cells[i] && cells[i].v !== null && cells[i].v !== undefined) ? String(cells[i].v).trim() : "";
+          const loc = val(1);
+          const name = val(2);
+          if (!name && !loc) return;
+          if (name === "名稱" || loc === "編號") return;
+
+          const rawTotal = val(3);
+          const hasExplicitTotal = rawTotal !== "" && !isNaN(parseFloat(rawTotal));
+          const total = hasExplicitTotal ? parseFloat(rawTotal) : 1;
+
+          const rawLent = val(5);
+          const lent = (rawLent && rawLent !== "False" && rawLent !== "false" && !isNaN(parseFloat(rawLent))) ? parseFloat(rawLent) : 0;
+
+          const rawAvail = val(6);
+          let avail = (rawAvail && rawAvail !== "False" && rawAvail !== "false" && !isNaN(parseFloat(rawAvail))) ? parseFloat(rawAvail) : Math.max(0, total - lent);
+
+          const unit = val(4) || "個";
+          const statusStr = val(7);
+          let isOut = false;
+          let needsRepair = false;
+          let status = "🟢 正常";
+
+          if (statusStr.includes("待修") || statusStr.includes("壞") || statusStr.includes("報廢") ||
+              name.includes("待修") || name.includes("(壞)") || name.includes("壞掉")) {
+            needsRepair = true;
+            status = "🟡 待修中";
+          } else if (statusStr.includes("借完") || statusStr.includes("已全數借出") || statusStr.includes("已拿走")) {
+            isOut = true;
+            status = "🔴 已全數借出";
+            if (avail > 0 && lent === 0) avail = 0;
+          } else if (hasExplicitTotal && total > 0 && avail <= 0) {
+            isOut = true;
+            status = "🔴 已全數借出";
+          }
+
+          const needsAudit = (!hasExplicitTotal || rawTotal === "?" || rawTotal === "N" || val(6).toLowerCase() === "true");
+
+          parsed.push({
+            rowIdx: idx + 2, // 對應試算表實際列號 (第1列為標題)
+            location: loc,
+            name: name,
+            rawTotal: rawTotal,
+            total: total,
+            hasExplicitTotal: hasExplicitTotal,
+            lent: lent,
+            available: avail,
+            unit: unit,
+            status: status,
+            statusNote: statusStr,
+            isOut: isOut,
+            needsRepair: needsRepair,
+            needsAudit: needsAudit
+          });
+        });
+
+        allItems = parsed;
+        afterDataLoaded();
+      } catch (e) {
+        document.getElementById("itemsGrid").innerHTML = `<div class="panel" style="grid-column:1/-1; color:var(--danger);">❌ 無法讀取雲端試算表，請確認網路連線。</div>`;
+      }
+    }
+
+    function afterDataLoaded() {
+      updateKPIs();
+      updateMapStats();
+      renderItems();
+
+      if (expressBoxFilter) {
+        document.getElementById("expressBoxBanner").classList.remove("hidden");
+        document.getElementById("expressBoxCode").textContent = expressBoxFilter;
+        switchTab("inventory", document.getElementById("tabBtnInv"));
+        renderItems();
+      } else if (selectedMapCab) {
+        selectCabinet(selectedMapCab);
+      } else {
+        selectCabinet("A");
+      }
+    }
+
+    function clearExpressBox() {
+      expressBoxFilter = "";
+      document.getElementById("expressBoxBanner").classList.add("hidden");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      renderItems();
+    }
+
+    function updateKPIs() {
+      const total = allItems.length;
+      const out = allItems.filter(i => i.isOut).length;
+      const repair = allItems.filter(i => i.needsRepair).length;
+      const audit = allItems.filter(i => i.needsAudit).length;
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiNormal").textContent = total - out;
+      document.getElementById("kpiOut").textContent = out;
+      document.getElementById("kpiHealth").textContent = repair + audit;
+    }
+
+    // -----------------------------------------------------------------------
+    // MODULE 1: 互動倉庫平面圖 & 尋物路線導航
+    // -----------------------------------------------------------------------
+    function updateMapStats() {
+      ["A", "B", "C", "D", "E", "F"].forEach(cab => {
+        const list = allItems.filter(it => it.location.toUpperCase().startsWith(cab));
+        const hasOut = list.some(it => it.isOut);
+        const hasRepair = list.some(it => it.needsRepair);
+        const statEl = document.getElementById("stat-" + cab);
+        if (statEl) statEl.textContent = `${list.length} 項`;
+
+        const grp = document.getElementById("cab-" + cab);
+        if (grp) {
+          const shape = grp.querySelector("rect, path");
+          if (shape) {
+            if (hasOut) {
+              shape.setAttribute("fill", "#ffebee");
+              shape.setAttribute("stroke", "#c62828");
+            } else if (hasRepair) {
+              shape.setAttribute("fill", "#fef3c7");
+              shape.setAttribute("stroke", "#d97706");
+            } else {
+              shape.setAttribute("fill", "#e8f5e9");
+              shape.setAttribute("stroke", "#1b5e20");
+            }
+          }
+        }
+      });
+    }
+
+    // 依據實景畫出的走道座標（從右方「單向出入口」進入，避開隔間牆）
+    const ROUTE_PATHS = {
+      "C": "M 885 265 L 837 265 L 837 215",
+      "A": "M 885 265 L 610 265 L 610 308",
+      "B": "M 885 265 L 590 265 L 590 145",
+      "E": "M 885 265 L 227 265 L 227 308",
+      "D": "M 885 265 L 212 265 L 212 135",
+      "F": "M 885 265 L 130 265"
+    };
+
+    function drawRouteToCabinet(cab) {
+      const pathEl = document.getElementById("navRoutePath");
+      const d = ROUTE_PATHS[cab];
+      if (d) {
+        pathEl.setAttribute("d", d);
+        pathEl.classList.remove("hidden");
+      }
+    }
+
+    function clearMapRoute() {
+      document.getElementById("navRoutePath").classList.add("hidden");
+      document.getElementById("mapNavHint").textContent = "💡 點選下方平面圖上的任意櫃位（A～F 櫃），即可透視該櫃每一排、每一箱的裝備清單！";
+    }
+
+    function selectCabinet(cab, targetBoxCode) {
+      selectedMapCab = cab;
+      document.querySelectorAll(".cab-shape rect, .cab-shape path").forEach(el => el.classList.remove("cab-selected"));
+      const grp = document.getElementById("cab-" + cab);
+      if (grp) grp.querySelector("rect, path").classList.add("cab-selected");
+
+      const cabItems = allItems.filter(it => it.location.toUpperCase().startsWith(cab));
+      document.getElementById("inspectorTitle").textContent = `📦 ${cab} 櫃 層架與儲物箱透視 (共 ${cabItems.length} 項器材)`;
+
+      // 依編號規則解析第幾排 (如 A1-2 -> row "1", box "A1-2")
+      const rowGroups = {};
+      cabItems.forEach(it => {
+        const m = it.location.toUpperCase().match(/^[A-F](\d+)-/);
+        const rowNum = m ? m[1] : "0";
+        if (!rowGroups[rowNum]) rowGroups[rowNum] = new Set();
+        rowGroups[rowNum].add(it.location.toUpperCase());
+      });
+
+      const rows = Object.keys(rowGroups).sort((a, b) => Number(a) - Number(b));
+      if (targetBoxCode) {
+        const tm = targetBoxCode.toUpperCase().match(/^[A-F](\d+)-/);
+        selectedMapRow = tm ? tm[1] : (rows[0] || "1");
+        selectedMapBox = targetBoxCode.toUpperCase();
+      } else {
+        selectedMapRow = rows[0] || "1";
+        const firstBoxes = rows[0] ? Array.from(rowGroups[rows[0]]).sort() : [];
+        selectedMapBox = firstBoxes[0] || "";
+      }
+
+      const rowArea = document.getElementById("rowTabsArea");
+      rowArea.innerHTML = rows.length === 0 ? "" : rows.map(r => `
+        <button class="pill ${r === selectedMapRow ? "active" : ""}" onclick="selectMapRow('${r}')">
+          第 ${r === "0" ? "其他" : r} 排
+        </button>
+      `).join(" ");
+
+      renderMapBoxes(rowGroups);
+    }
+
+    function selectMapRow(rowNum) {
+      selectedMapRow = rowNum;
+      const cabItems = allItems.filter(it => it.location.toUpperCase().startsWith(selectedMapCab));
+      const rowGroups = {};
+      cabItems.forEach(it => {
+        const m = it.location.toUpperCase().match(/^[A-F](\d+)-/);
+        const rn = m ? m[1] : "0";
+        if (!rowGroups[rn]) rowGroups[rn] = new Set();
+        rowGroups[rn].add(it.location.toUpperCase());
+      });
+      const boxes = rowGroups[rowNum] ? Array.from(rowGroups[rowNum]).sort() : [];
+      selectedMapBox = boxes[0] || "";
+
+      document.getElementById("rowTabsArea").innerHTML = Object.keys(rowGroups).sort((a,b)=>Number(a)-Number(b)).map(r => `
+        <button class="pill ${r === selectedMapRow ? "active" : ""}" onclick="selectMapRow('${r}')">
+          第 ${r === "0" ? "其他" : r} 排
+        </button>
+      `).join(" ");
+      renderMapBoxes(rowGroups);
+    }
+
+    function renderMapBoxes(rowGroups) {
+      const boxArea = document.getElementById("boxChipsArea");
+      const boxes = rowGroups[selectedMapRow] ? Array.from(rowGroups[selectedMapRow]).sort((a,b) => {
+        const na = parseInt((a.split("-")[1]||"0"), 10);
+        const nb = parseInt((b.split("-")[1]||"0"), 10);
+        return na - nb;
+      }) : [];
+
+      boxArea.innerHTML = boxes.map(box => {
+        const itemsInBox = allItems.filter(it => it.location.toUpperCase() === box);
+        const hasOut = itemsInBox.some(it => it.isOut);
+        return `<span class="box-chip ${box === selectedMapBox ? "active" : ""} ${hasOut ? "has-out" : ""}" onclick="selectMapBox('${box}')">${escapeHtml(box)} (${itemsInBox.length})</span>`;
+      }).join("");
+
+      renderMapBoxItems();
+    }
+
+    function selectMapBox(boxCode) {
+      selectedMapBox = boxCode;
+      document.querySelectorAll("#boxChipsArea .box-chip").forEach(el => {
+        el.classList.toggle("active", el.textContent.startsWith(boxCode + " "));
+      });
+      renderMapBoxItems();
+    }
+
+    function renderMapBoxItems() {
+      const container = document.getElementById("boxItemsArea");
+      if (!selectedMapBox) {
+        container.innerHTML = `<p style="color:var(--muted); font-size:0.86rem;">此櫃目前無儲物箱資料。</p>`;
+        return;
+      }
+      const items = allItems.filter(it => it.location.toUpperCase() === selectedMapBox);
+      container.innerHTML = items.map(it => {
+        const safeKey = encodeURIComponent(`${it.location}_${it.name}`);
+        return `
+          <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:#fff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong>${escapeHtml(it.name)}</strong>
+              <span class="status-badge ${it.isOut ? "out" : (it.needsRepair ? "warn" : "")}">${escapeHtml(it.status)}</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--muted); margin:4px 0 8px;">
+              可用：<strong>${it.available}</strong> / ${it.total} ${escapeHtml(it.unit)}
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-primary" ${it.available <= 0 ? "disabled" : ""} onclick="doTransaction('${safeKey}','borrow')">📤 借1</button>
+              <button class="btn btn-sm btn-outline" onclick="doTransaction('${safeKey}','return')">📥 還1</button>
+              <button class="btn btn-sm btn-accent" onclick="addToBasket('${safeKey}')">🎒 裝籃</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function onMapSearch() {
+      const q = document.getElementById("mapSearchInput").value.trim().toUpperCase();
+      if (!q) {
+        clearMapRoute();
+        return;
+      }
+      const hit = allItems.find(it => it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q));
+      if (!hit) {
+        document.getElementById("mapNavHint").textContent = `🔍 地圖找不到「${q}」，請嘗試其他關鍵字。`;
+        return;
+      }
+      locateItemOnMap(hit.location, hit.name);
+    }
+
+    function locateItemOnMap(locCode, itemName) {
+      switchTab("map", document.getElementById("tabBtnMap"));
+      const cab = locCode.charAt(0).toUpperCase();
+      if (!["A", "B", "C", "D", "E", "F"].includes(cab)) return;
+      drawRouteToCabinet(cab);
+      selectCabinet(cab, locCode);
+      const m = locCode.match(/^[A-F](\d+)-(\d+)/i);
+      const posDesc = m ? `${cab} 櫃 第 ${m[1]} 排 第 ${m[2]} 號箱` : `${cab} 櫃 (${locCode})`;
+      document.getElementById("mapNavHint").innerHTML = `🧭 導航目標：<strong>「${escapeHtml(itemName)}」</strong> ➔ 請從右方單向出入口依橘色虛線前往 <strong>${posDesc}</strong>！`;
+    }
+
+    // -----------------------------------------------------------------------
+    // MODULE 2: 庫存總覽與單品借還
+    // -----------------------------------------------------------------------
+    function setZone(zone, btn) {
+      currentZone = zone;
+      displayLimit = 60;
+      document.querySelectorAll("#tab-inventory .pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderItems();
+    }
+
+    function showMore() {
+      displayLimit += 60;
+      renderItems();
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById("searchInput").value.trim().toUpperCase();
+      return allItems.filter(it => {
+        if (expressBoxFilter && it.location.toUpperCase() !== expressBoxFilter) return false;
+        if (currentZone === "OUT" && !it.isOut) return false;
+        if (["A", "B", "C", "D", "E", "F"].includes(currentZone)) {
+          if (!it.location.toUpperCase().startsWith(currentZone)) return false;
+        }
+        if (q) {
+          return it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q);
+        }
+        return true;
+      });
+    }
+
+    function renderItems() {
+      const filtered = getFilteredItems();
+      const grid = document.getElementById("itemsGrid");
+      const loadMoreBtn = document.getElementById("loadMoreBtn");
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1; text-align:center; color:var(--muted);">🔍 找不到符合條件的器材。</div>`;
+        loadMoreBtn.classList.add("hidden");
+        return;
+      }
+
+      const slice = filtered.slice(0, displayLimit);
+      loadMoreBtn.classList.toggle("hidden", filtered.length <= displayLimit);
+
+      grid.innerHTML = slice.map(it => {
+        const pct = it.total > 0 ? Math.min(100, Math.round((it.available / it.total) * 100)) : 0;
+        const safeKey = encodeURIComponent(`${it.location}_${it.name}`);
+        const badgeCls = it.isOut ? "out" : (it.needsRepair ? "warn" : "");
+        return `
+          <div class="item-card">
+            <div>
+              <div class="item-head">
+                <span class="loc-badge" title="在地圖上查看" onclick="locateItemOnMap('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">📍 ${escapeHtml(it.location || "未編號")}</span>
+                <span class="status-badge ${badgeCls}">${escapeHtml(it.status)}</span>
+              </div>
+              <div class="item-title">${escapeHtml(it.name)}</div>
+              <div class="stock-row">
+                <span>可用：<strong>${it.available}</strong> ${escapeHtml(it.unit)}</span>
+                <span>總量 ${it.total} (借出 ${it.lent})</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${it.isOut ? "out" : ""}" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="card-btns">
+              <button class="btn btn-sm btn-primary" ${it.available <= 0 ? "disabled" : ""} onclick="doTransaction('${safeKey}', 'borrow')">📤 借出</button>
+              <button class="btn btn-sm btn-outline" onclick="doTransaction('${safeKey}', 'return')">📥 歸還</button>
+              <button class="btn btn-sm btn-accent" onclick="addToBasket('${safeKey}')">🎒 裝籃</button>
+              <button class="btn btn-sm btn-info" onclick="locateItemOnMap('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🗺️ 導航</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function doTransaction(encodedKey, action) {
+      const key = decodeURIComponent(encodedKey);
+      const user = document.getElementById("userNameInput").value.trim() || "網頁端夥伴";
+      const apiUrl = getApiUrl();
+
+      if (apiUrl) {
+        showToast("⏳ 正在同步寫入雲端試算表...");
+        try {
+          const url = `${apiUrl}?action=${action}&keyword=${encodeURIComponent(key)}&qty=1&user=${encodeURIComponent(user)}`;
+          const res = await fetch(url, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success) {
+            showToast(`✅ ${action === "borrow" ? "借出" : "歸還"}成功！試算表已即時更新`);
+            await refreshAllData();
+          } else {
+            showToast("⚠️ " + (json.message || "操作未完成"));
+          }
+          return;
+        } catch (err) {
+          showToast("❌ 後端連線失敗，請檢查 API 設定");
+          return;
+        }
+      }
+
+      // 預覽模式
+      const [loc, ...rest] = key.split("_");
+      const name = rest.join("_");
+      const target = allItems.find(it => it.location === loc && it.name === name);
+      if (!target) return;
+
+      if (action === "borrow") {
+        if (target.available <= 0) { showToast("🔴 現存可用數為 0！"); return; }
+        target.available -= 1; target.lent += 1;
+      } else {
+        if (target.lent <= 0 && target.available >= target.total) { showToast("⚠️ 已達滿額庫存！"); return; }
+        target.available = Math.min(target.total, target.available + 1);
+        target.lent = Math.max(0, target.lent - 1);
+      }
+      target.isOut = target.available <= 0;
+      target.status = target.isOut ? "🔴 已全數借出" : (target.needsRepair ? "🟡 待修中" : "🟢 正常");
+
+      sessionLogs.unshift({
+        timestamp: new Date().toLocaleString("zh-TW"),
+        user: user + " (預覽)",
+        action: action === "borrow" ? "借出" : "歸還",
+        item: key, qty: 1, note: "網頁預覽模式"
+      });
+      afterDataLoaded();
+      showToast(`✨ [預覽] ${action === "borrow" ? "借出" : "歸還"}「${name}」成功！(設定 API 即可寫入試算表)`);
+    }
+
+
+    // -----------------------------------------------------------------------
+    // MODULE 4: 裝備健檢中心 (效期 / 報修 / 待盤點)
+    // -----------------------------------------------------------------------
+    function renderHealthTab(mode, btn) {
+      if (btn) {
+        document.querySelectorAll("#tab-health .pill").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      const repairItems = allItems.filter(it => it.needsRepair);
+      const expiryItems = allItems.filter(it => /過期|202\d/.test(it.name));
+      const auditItems = allItems.filter(it => it.needsAudit && it.name);
+
+      document.getElementById("healthExpCount").textContent = expiryItems.length;
+      document.getElementById("healthRepairCount").textContent = repairItems.length;
+      document.getElementById("healthAuditCount").textContent = auditItems.length;
+
+      const box = document.getElementById("healthContent");
+      if (mode === "repair") {
+        box.innerHTML = repairItems.length === 0 ? `<p style="color:var(--muted);">🟢 目前沒有損壞或待修裝備。</p>` : `
+          <table><thead><tr><th>櫃位</th><th>器材名稱</th><th>數量</th><th>狀態</th><th>快捷處理</th></tr></thead><tbody>
+          ${repairItems.map(it => `<tr>
+            <td><span class="loc-badge">${escapeHtml(it.location)}</span></td>
+            <td><strong>${escapeHtml(it.name)}</strong></td>
+            <td>${it.total} ${escapeHtml(it.unit)}</td>
+            <td><span class="status-badge warn">${escapeHtml(it.status)}</span></td>
+            <td><button class="btn btn-sm btn-primary" onclick="loadIntoEditor(${it.rowIdx})">✏️ 前往標記已修復</button></td>
+          </tr>`).join("")}
+          </tbody></table>`;
+      } else if (mode === "expiry") {
+        box.innerHTML = expiryItems.length === 0 ? `<p style="color:var(--muted);">暫無效期標記物資。</p>` : `
+          <table><thead><tr><th>櫃位</th><th>品名與效期標註</th><th>現存數量</th></tr></thead><tbody>
+          ${expiryItems.map(it => `<tr>
+            <td><span class="loc-badge">${escapeHtml(it.location)}</span></td>
+            <td><strong>${escapeHtml(it.name)}</strong></td>
+            <td>${it.available} ${escapeHtml(it.unit)}</td>
+          </tr>`).join("")}
+          </tbody></table>`;
+      } else {
+        box.innerHTML = auditItems.length === 0 ? `<p style="color:var(--muted);">🟢 所有器材數量皆已盤點確認完畢！</p>` : `
+          <p style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;">以下品項原始表單數量為空白、N 或 ? (共 ${auditItems.length} 項)：</p>
+          <table><thead><tr><th>櫃位</th><th>器材名稱</th><th>原始登記值</th><th>操作</th></tr></thead><tbody>
+          ${auditItems.slice(0, 40).map(it => `<tr>
+            <td><span class="loc-badge">${escapeHtml(it.location)}</span></td>
+            <td><strong>${escapeHtml(it.name)}</strong></td>
+            <td><code>${escapeHtml(it.rawTotal || "(空白)")}</code></td>
+            <td><button class="btn btn-sm btn-info" onclick="loadIntoEditor(${it.rowIdx})">📋 補登盤點數量</button></td>
+          </tr>`).join("")}
+          </tbody></table>`;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // MODULE 5: QR Code 標籤貼紙產生器
+    // -----------------------------------------------------------------------
+    function generateQrCards() {
+      const zone = document.getElementById("qrZoneSelect").value;
+      const zoneItems = allItems.filter(it => it.location.toUpperCase().startsWith(zone));
+      const boxMap = {};
+      zoneItems.forEach(it => {
+        const b = it.location.toUpperCase();
+        if (!boxMap[b]) boxMap[b] = [];
+        boxMap[b].push(it.name);
+      });
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const boxes = Object.keys(boxMap).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const grid = document.getElementById("qrGrid");
+
+      if (boxes.length === 0) {
+        grid.innerHTML = `<p style="color:var(--muted);">此櫃尚無箱號資料。</p>`;
+        return;
+      }
+
+      grid.innerHTML = boxes.slice(0, 24).map(box => {
+        const targetUrl = `${baseUrl}?box=${encodeURIComponent(box)}`;
+        let qrImgHtml = `<div style="font-size:0.75rem; color:var(--muted);">[QR: ${escapeHtml(box)}]</div>`;
+        if (typeof qrcode === "function") {
+          const qr = qrcode(0, "M");
+          qr.addData(targetUrl);
+          qr.make();
+          qrImgHtml = qr.createImgTag(4, 4);
+        }
+        const preview = boxMap[box].slice(0, 3).join("、") + (boxMap[box].length > 3 ? ` 等${boxMap[box].length}項` : "");
+        return `
+          <div class="qr-card">
+            ${qrImgHtml}
+            <div class="qr-box-code">${escapeHtml(box)} 號箱</div>
+            <div class="qr-box-items">${escapeHtml(preview)}</div>
+            <button class="btn btn-sm btn-outline no-print" style="margin-top:6px;" onclick="window.open('${escapeHtml(targetUrl)}','_self')">預覽掃碼頁</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // -----------------------------------------------------------------------
+    // MODULE 6: 庫房管理 CRUD
+    // -----------------------------------------------------------------------
+    function loadIntoEditor(rowIdx) {
+      const item = allItems.find(it => it.rowIdx === rowIdx);
+      if (!item) return;
+      switchTab("admin", document.getElementById("tabBtnAdmin"));
+      document.getElementById("editRowIdx").value = item.rowIdx;
+      document.getElementById("editLoc").value = item.location;
+      document.getElementById("editName").value = item.name;
+      document.getElementById("editTotal").value = item.total;
+      document.getElementById("editLent").value = item.lent;
+      document.getElementById("editUnit").value = item.unit;
+      document.getElementById("editStatus").value = item.status.includes("待修") ? "🟡 待修中" : (item.isOut ? "🔴 已全數借出" : "🟢 正常");
+      showToast(`📝 已載入「[${item.location}] ${item.name}」至編輯區`);
+    }
+
+    function renderEditSuggestions() {
+      const q = document.getElementById("editSearch").value.trim().toUpperCase();
+      const area = document.getElementById("editSuggestions");
+      if (!q) { area.innerHTML = ""; return; }
+      const hits = allItems.filter(it => it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q)).slice(0, 6);
+      area.innerHTML = hits.map(it => `<span class="box-chip" onclick="loadIntoEditor(${it.rowIdx})">[${escapeHtml(it.location)}] ${escapeHtml(it.name)} (${it.available}/${it.total})</span>`).join("");
+    }
+
+    async function submitNewItem() {
+      const location = document.getElementById("addLoc").value.trim().toUpperCase();
+      const name = document.getElementById("addName").value.trim();
+      const total = parseFloat(document.getElementById("addTotal").value) || 1;
+      const unit = document.getElementById("addUnit").value.trim() || "個";
+      const statusNote = document.getElementById("addStatus").value;
+      const user = document.getElementById("userNameInput").value.trim() || "管理員";
+
+      if (!location || !name) { showToast("⚠️ 請填寫櫃位與器材名稱"); return; }
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        showToast("⏳ 正在新增器材至試算表...");
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ source: "WEB_DASHBOARD", action: "add_item", location, name, total, unit, statusNote, user }),
+          redirect: "follow"
+        });
+        const json = await res.json();
+        showToast(json.message);
+        if (json.success) {
+          document.getElementById("addName").value = "";
+          await refreshAllData();
+        }
+        return;
+      }
+
+      allItems.unshift({
+        rowIdx: allItems.length + 10,
+        location, name, total, lent: 0, available: total, unit, status: statusNote,
+        isOut: total <= 0, needsRepair: statusNote.includes("待修"), needsAudit: false
+      });
+      afterDataLoaded();
+      showToast(`✨ [預覽] 已新增「[${location}] ${name}」！（連線 API 即可寫入真實試算表）`);
+    }
+
+    async function submitUpdateItem() {
+      const rowIdx = parseInt(document.getElementById("editRowIdx").value, 10);
+      if (!rowIdx) { showToast("⚠️ 請先搜尋並點選欲修改的器材"); return; }
+
+      const location = document.getElementById("editLoc").value.trim().toUpperCase();
+      const name = document.getElementById("editName").value.trim();
+      const total = parseFloat(document.getElementById("editTotal").value) || 0;
+      const lent = parseFloat(document.getElementById("editLent").value) || 0;
+      const unit = document.getElementById("editUnit").value.trim() || "個";
+      const statusNote = document.getElementById("editStatus").value;
+      const user = document.getElementById("userNameInput").value.trim() || "管理員";
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        showToast("⏳ 正在更新試算表資料...");
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ source: "WEB_DASHBOARD", action: "update_item", rowIdx, location, name, total, lent, unit, statusNote, user }),
+          redirect: "follow"
+        });
+        const json = await res.json();
+        showToast(json.message);
+        if (json.success) await refreshAllData();
+        return;
+      }
+
+      const target = allItems.find(it => it.rowIdx === rowIdx);
+      if (target) {
+        target.location = location; target.name = name; target.total = total; target.lent = lent;
+        target.available = Math.max(0, total - lent); target.unit = unit; target.status = statusNote;
+        target.needsRepair = statusNote.includes("待修");
+        target.isOut = target.available <= 0;
+        target.needsAudit = false;
+        afterDataLoaded();
+        showToast(`✨ [預覽] 已更新「[${location}] ${name}」！（連線 API 即可寫入真實試算表）`);
+      }
+    }
+
+    function downloadCsv(filename, rows) {
+      const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+    function exportInventoryCsv() {
+      const rows = [["櫃位編號", "器材名稱", "總量", "借出數", "現存可用", "單位", "狀態"]];
+      allItems.forEach(it => rows.push([it.location, it.name, it.total, it.lent, it.available, it.unit, it.status]));
+      downloadCsv("童軍庫房庫存報表.csv", rows);
+    }
+    function exportLogsCsv() {
+      const rows = [["時間戳記", "借用人", "動作", "器材", "數量", "備註"]];
+      sessionLogs.forEach(l => rows.push([l.timestamp, l.user, l.action, l.item, l.qty, l.note]));
+      downloadCsv("童軍庫房借還紀錄.csv", rows);
+    }
+
+
+    // -----------------------------------------------------------------------
+    // MODULE 8: 借還流水紀錄
+    // -----------------------------------------------------------------------
+    async function loadLogs() {
+      const apiUrl = getApiUrl();
+      const tbody = document.getElementById("logsBody");
+      let rows = sessionLogs;
+
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=logs`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.logs)) {
+            rows = json.logs;
+            sessionLogs = rows;
+          }
+        } catch (e) {}
+      }
+
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">目前尚無借還紀錄（請先操作一次借出/歸還，或連線後端 API）。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.timestamp)}</td>
+          <td>${escapeHtml(r.user)}</td>
+          <td><strong>${escapeHtml(r.action)}</strong></td>
+          <td>${escapeHtml(r.item)}</td>
+          <td>${escapeHtml(r.qty)}</td>
+          <td>${escapeHtml(r.note)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+
+    // 支援從營隊指揮中心跨頁導航 (?locate=A1-2&item=...)
+    const _origAfterDataLoaded = afterDataLoaded;
+    afterDataLoaded = function() {
+      _origAfterDataLoaded();
+      if (pendingLocateCode) {
+        const code = pendingLocateCode;
+        const name = pendingLocateName;
+        pendingLocateCode = "";
+        pendingLocateName = "";
+        locateItemOnMap(code, name);
+      }
+    };
+
+    refreshAllData();
+  </script>
+</body>
+</html>
