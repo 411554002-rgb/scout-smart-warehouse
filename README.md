@@ -1,57 +1,64 @@
-# 🏕️ 童軍庫房智慧雲端管理系統 (Scout Smart Warehouse System)
+# 🏕️ 童軍智慧雲端管理平台 (Scout Smart Warehouse & Camp Command Platform)
 
 > **創意應用課 期末專題**  
-> 一套具備 **前端（Web 網頁儀表板 ＋ LINE Bot 互動介面）× 後端（Google Apps Script 微服務）× 資料庫（Google Sheets 雲端試算表）** 之完整三層式智慧倉儲管理系統，並結合 **Google Gemini AI** 提供童軍裝備與露營顧問服務。
+> 一套以 **「單一雲端資料庫 × 雙場域獨立運作」** 為核心設計的童軍數位化平台：結合 **🏢 營隊外時間（日常庫房管理系統）** 與 **🏕️ 營隊時間（營隊三位一體指揮中心）**，並整合 **LINE Bot 智慧管家** 與 **Google Gemini AI 露營配裝師**。
 
 🌐 **線上公開網頁版系統 (GitHub Pages)**：  
-👉 **https://411554002-rgb.github.io/scout-smart-warehouse/**
+- **雙場域入口首頁 (Portal)**：https://411554002-rgb.github.io/scout-smart-warehouse/
+- **🏢 營隊外時間｜日常庫房管理系統**：https://411554002-rgb.github.io/scout-smart-warehouse/warehouse.html
+- **🏕️ 營隊時間｜營隊三位一體指揮中心**：https://411554002-rgb.github.io/scout-smart-warehouse/camp.html
 
 ---
 
-## 🏗️ 完整三層式系統架構 (Three-Tier Architecture)
+## 🏗️ 雙場域 × 三層式雲端架構
 
 ```mermaid
 flowchart TD
-    subgraph Frontend ["🖥️ 前端層 (Presentation Tier)"]
-        Web["🌐 Web 網頁儀表板<br>(GitHub Pages 全球公開存取)<br>• 805+ 項器材即時搜尋/分區<br>• 借還操作 / 流水日誌 / AI 顧問"]
-        LINE["📱 LINE Bot 智慧管家<br>(LINE Messaging API)<br>• Flex Message 彩色圖卡 + 一鍵借還<br>• Loading 特效 + 8 大快捷按鈕"]
+    Portal["⚜️ 入口首頁 (index.html)<br>雙場域導覽 + 共用 API 設定 + 舊版 QR 自動轉址"]
+    Portal --> WH["🏢 營隊外時間 (warehouse.html)<br>手繪等比互動地圖 • 庫存借還<br>裝備健檢 • QR 貼紙 • CRUD • 紀錄"]
+    Portal --> Camp["🏕️ 營隊時間 (camp.html)<br>👑總召細流 × 📖聯隊長教案 × 📦事務長備料<br>營隊整批裝備籃 • AI 配裝師"]
+    Camp -.->|一鍵跨頁地圖尋物導航| WH
+
+    LINE["📱 LINE Bot 智慧管家<br>Flex Message 互動圖卡 + Loading 特效 + 8 大快捷鍵"]
+
+    subgraph Backend ["⚙️ 後端層 (Google Apps Script)"]
+        GAS["☁️ Code.gs<br>LINE Webhook + REST API (doGet/doPost)<br>倉庫庫存 / 營隊細流雙向讀寫"]
+        AI["🧠 Google Gemini AI<br>露營與活動配裝顧問"]
     end
 
-    subgraph Backend ["⚙️ 後端層 (Application Tier)"]
-        GAS["☁️ Google Apps Script (GAS)<br>• Webhook 事件路由與正則解析<br>• RESTful JSON API (doGet / doPost)<br>• 防呆校驗與 SpreadsheetApp.flush() 持久化<br>• 個人淨借用統計演算法"]
-        AI["🧠 Google Gemini AI<br>(露營裝備與童軍技能顧問)"]
+    subgraph Database ["🗄️ 資料庫層 (Google Sheets)"]
+        SheetWH["📊 倉庫庫存主表 (805+ 器材) & 借還流水表"]
+        SheetCamp["📅 營隊細流試算表 (可自由匯入任意營隊)"]
     end
 
-    subgraph Database ["🗄️ 資料庫層 (Database Tier)"]
-        Sheet1["📊 庫存主資料表 (Google Sheets)<br>編號 / 品名 / 總量 / 借出數 / 可用數 / 狀態"]
-        Sheet2["📝 借還紀錄流水表 (Google Sheets)<br>時間戳記 / 借用人 / 動作 / 器材 / 數量"]
-    end
-
-    Web <-->|HTTPS JSON / Gviz| GAS
-    Web -.->|免設定即時讀取公開庫存| Sheet1
+    WH <-->|HTTPS JSON / Gviz| GAS
+    Camp <-->|HTTPS JSON / Gviz| GAS
     LINE <-->|HTTPS Webhook| GAS
-    GAS <-->|即時讀寫與強制落盤| Sheet1
-    GAS <-->|追加流水紀錄與個人統計| Sheet2
-    GAS <-->|生成式問答| AI
+    GAS <--> SheetWH
+    GAS <--> SheetCamp
+    GAS <--> AI
 ```
 
 ---
 
-## ✨ 核心功能與亮點
+## ✨ 兩大場域核心功能
 
-### 1. 🌐 網頁版智慧庫房系統 (`index.html`)
-- **即時載入 805 項真實童軍裝備**：支援品名、櫃位代碼（如 `A1-2`、`B3-4`、`D2-7`）毫秒級過濾。
-- **分區視覺化篩選**：A 區（五金繩索）、B 區（炊事露營）、C 區（廚房餐飲）、D 區（工藝耗材）、E/F 區、以及一鍵過濾「缺貨清單」。
-- **即時 KPI 儀表板**：呈現建檔總品項、正常在庫數、缺貨品項與庫存進度條。
-- **借還與日誌**：可於瀏覽器透過「⚙️ 後端連線設定」安全填入個人 GAS 端點（儲存於本機 `localStorage`，絕不將端點寫死於程式碼），實現網頁端直接寫入 Google 試算表。
+### 1. 🏢 營隊外時間：日常庫房管理系統 (`warehouse.html`)
+- **🗺️ 倉庫手繪等比互動地圖**：完整還原實體庫房格局（A–F 六大櫃區、隔間牆、L 型 B 櫃、右側單向出入口），輸入器材名稱即可繪製尋物動畫路徑並透視各排儲物箱。
+- **📦 庫存總覽與單品借還**：即時同步 805 項真實童軍裝備，支援分區篩選、快速搜尋與一鍵借還。
+- **🩺 裝備健檢中心**：自動彙整「待維修異常」、「效期管理」、「數量待盤點補登」三大清冊，一鍵帶入編輯器修正原始試算表。
+- **📱 QR Code 箱體標籤列印**：依櫃位自然編號排序產生箱體專屬 QR Code，掃碼直達 `?box=A1-2` 快速領用專頁。
+- **✏️ 庫房管理 CRUD & 📋 借還紀錄**：支援新增器材、修改盤點數量與匯出 CSV 報表。
 
-### 2. 📱 LINE Bot 智慧管家 (`Code.gs`)
-- **LINE 官方 Loading 動態特效**：發送指令後即刻顯示「正在輸入中...」氣泡，消除等待焦慮。
-- **Flex Message 視覺化互動圖卡**：查詢器材（如 `查 虎頭鉗`）時回傳彩色卡片，內建 **`📤 借出 1`** 與 **`📥 歸還 1`** 一鍵按鈕，免打字直接借還。
-- **個人未歸還追蹤 (`我的借用`)**：自動比對「借還紀錄」計算每位夥伴的淨借出數量，列出尚未歸還的裝備並支援一鍵歸還。
-- **8 顆完善底部快捷鍵 (Quick Reply)**：加入好友即主動附帶快捷按鈕，涵蓋 `📊 庫存總覽`、`🙋 我的借用`、`🔨 A區`、`⛺ B區`、`🍳 C區`、`🎨 D區`、`⚠️ 缺貨清單`、`📖 功能說明`。
-- **精準缺貨清單演算法**：自動排除標題列與未建檔數量雜項，只精確列出可用數歸零或標記借完的器材。
-- **Gemini AI 童軍顧問**：自然語言提問露營炊事、繩結與安全指引，由 AI 結合庫房情境回答。
+### 2. 🏕️ 營隊時間：營隊三位一體指揮中心 (`camp.html`)
+- **📂 任意營隊細流即時匯入**：貼上 Google 試算表網址即可自動解析多日活動細流，一鍵切換不同營隊專案。
+- **👑 總召視角（細流總控台）**：跨日時間軸總覽、地點、人力與教案進度一覽無遺。
+- **📖 聯隊長／授課視角（教案與請料）**：依負責人篩選教案，內建「倉庫 805 項裝備搜尋插入器」，直接編輯教案說明、進度與請料並寫回試算表。
+- **📦 事務長視角（全營隊備料總表）**：自動彙整全營隊材料需求，**即時交叉比對倉庫真實庫存**，自動分類為「🟢 庫存足夠」、「🔴 庫存不足預警」與「🛒 需外購／自備採購清單」，並支援一鍵跳轉 `warehouse.html?locate=...` 開啟倉庫地圖尋物導航。
+- **🎒 營隊整批裝備籃 & 🧠 AI 營隊配裝師**：一鍵將營隊所需倉庫器材全數裝籃並整批領用／歸還，搭配 Gemini AI 依活動與人數推薦配裝。
+
+### 3. 📱 LINE Bot 智慧管家 (`Code.gs`)
+- LINE 官方 Loading 動態特效、Flex Message 一鍵借還圖卡、個人未歸還追蹤（`我的借用`）、8 大 Quick Reply 快捷鍵與 Gemini AI 問答。
 
 ---
 
@@ -59,8 +66,10 @@ flowchart TD
 
 ```text
 scout-smart-warehouse/
-├── index.html          # Web 網頁前端系統 (部署於 GitHub Pages)
-├── Code.gs             # Google Apps Script 後端核心 (LINE Webhook + Web REST API + Gemini)
+├── index.html          # 雙場域智慧入口首頁 (Portal + 共用 API 設定 + QR 相容轉址)
+├── warehouse.html      # 營隊外時間：日常庫房管理系統 (6 大模組)
+├── camp.html           # 營隊時間：營隊三位一體指揮中心 (3 大模組)
+├── Code.gs             # Google Apps Script 後端核心 (LINE Webhook + Web REST API + Camp API + Gemini)
 ├── README.md           # 系統架構與使用說明文件
 └── docs/
     ├── 【期末發表】童軍庫房智慧雲端管理系統_簡報.pptx   # 期末上台發表簡報
@@ -71,17 +80,11 @@ scout-smart-warehouse/
 
 ## 🔐 資安與環境變數設定 (部署指南)
 
-為符合資訊安全規範，本專案所有金鑰與端點皆透過 Google Apps Script **「指令碼屬性 (Script Properties)」** 管理，未寫死於任何程式碼中：
+為符合資訊安全規範，本專案所有金鑰與私有端點皆不寫死於程式碼中，而是透過 Google Apps Script **「指令碼屬性 (Script Properties)」** 與瀏覽器本機 `localStorage` 管理：
 
 | 屬性名稱 | 說明 |
 | :--- | :--- |
 | `LINE_CHANNEL_ACCESS_TOKEN` | LINE Messaging API 長效存取權杖 |
 | `GEMINI_API_KEY` | Google AI Studio 申請之 Gemini API Key |
-| `SPREADSHEET_ID` | 目標 Google 試算表 ID |
-
-### 部署步驟摘要
-1. 開啟目標 Google 試算表 ➔「擴充功能」➔「Apps Script」，貼入 [`Code.gs`](Code.gs)。
-2. 於「專案設定 ➔ 指令碼屬性」填入上述 3 項環境變數。
-3. 手動執行一次 `testAuthorizeAll()` 通過試算表與外部網路授權。
-4. 點選「部署 ➔ 新增部署 ➔ 網頁應用程式」（執行身分：**我**、誰可以存取：**所有人**）。
-5. 將部署網址貼至 LINE Developers Webhook URL，或於本網頁系統右上角「⚙️ 後端連線設定」貼上即可同步寫入。
+| `SPREADSHEET_ID` | 倉庫庫存主試算表 ID |
+| `CAMP_SPREADSHEET_ID` | 預設營隊細流試算表 ID（選填，前端亦可動態指定） |
