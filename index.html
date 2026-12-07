@@ -408,6 +408,7 @@
     <!-- 主導覽列 -->
     <div class="tabs">
       <button class="tab-btn active" id="tabBtnMap" onclick="switchTab('map', this)">🗺️ 倉庫互動地圖</button>
+      <button class="tab-btn" id="tabBtnCamp" onclick="switchTab('camp', this)">🔺 營隊三位一體</button>
       <button class="tab-btn" id="tabBtnInv" onclick="switchTab('inventory', this)">📦 庫存與借還</button>
       <button class="tab-btn" id="tabBtnBasket" onclick="switchTab('basket', this)">🎒 活動裝備籃</button>
       <button class="tab-btn" id="tabBtnHealth" onclick="switchTab('health', this)">🩺 裝備健檢中心</button>
@@ -815,7 +816,114 @@
         </div>
       </div>
     </section>
+    <!-- =================================================================== -->
+    <!-- MODULE 9: 營隊三位一體指揮中心 (總召細流 × 教案請料 × 事務長備料) -->
+    <!-- =================================================================== -->
+    <section id="tab-camp" class="hidden">
+      <!-- 頂部：匯入任意營隊細流試算表 -->
+      <div class="panel" style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:1.15rem; color:var(--primary);">🔺 營隊三位一體指揮中心（總召細流 × 授課教案 × 事務長備料）</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">貼上任何營隊細流 Google 試算表網址即可自動匯入，並即時交叉比對倉庫 805 項真實庫存！</p>
+          </div>
+          <button class="btn btn-accent" onclick="openCampAddModal()">➕ 新增細流活動</button>
+        </div>
+        <div class="search-row" style="margin-bottom:10px;">
+          <input type="text" id="campSheetInput" class="input" placeholder="貼上營隊細流 Google 試算表網址或 ID..." />
+          <button class="btn btn-primary" onclick="importCampSheetFromInput()">📥 匯入細流試算表</button>
+          <button class="btn btn-outline" onclick="resetDefaultCampSheet()">恢復預設範例</button>
+        </div>
+        <!-- 三方角色視角切換 -->
+        <div class="zone-pills">
+          <button class="pill active" id="roleBtnDirector" onclick="switchCampRole('director', this)">👑 總召視角（細流總控台）</button>
+          <button class="pill" id="roleBtnInstructor" onclick="switchCampRole('instructor', this)">📖 聯隊長／授課視角（教案與請料）</button>
+          <button class="pill" id="roleBtnQuartermaster" onclick="switchCampRole('quartermaster', this)">📦 事務長視角（全營隊備料總表）</button>
+        </div>
+      </div>
+
+      <!-- KPI 摘要 -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">📅 細流活動總數</div>
+          <div class="kpi-val" id="campKpiTotal">--</div>
+          <div class="kpi-sub">跨日全營隊時段</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🏢 倉庫可領用項目</div>
+          <div class="kpi-val" id="campKpiMatched">--</div>
+          <div class="kpi-sub">已自動對應真實櫃位</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🔴 庫存不足 / 缺貨</div>
+          <div class="kpi-val danger" id="campKpiShort">--</div>
+          <div class="kpi-sub">需求大於現存量</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🛒 需外購 / 自備項目</div>
+          <div class="kpi-val warn" id="campKpiExternal">--</div>
+          <div class="kpi-sub">倉庫無建檔之耗材食材</div>
+        </div>
+      </div>
+
+      <!-- 篩選列 (日期 / 負責人) -->
+      <div class="panel" style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div class="zone-pills" id="campDayPills"></div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="campOwnerFilter" class="input" style="min-width:170px; padding:6px 10px;" onchange="renderCampView()">
+              <option value="ALL">👤 全部教案負責人</option>
+            </select>
+            <button class="btn btn-sm btn-accent" onclick="addAllCampMatchedToBasket()">🎒 一鍵將本頁倉庫器材裝籃</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 三方動態內容區 -->
+      <div id="campViewContainer"></div>
+    </section>
   </main>
+
+  <!-- 營隊細流／教案編輯視窗 -->
+  <div class="modal-backdrop" id="campEditModal">
+    <div class="modal" style="max-width:580px;">
+      <h3 id="campModalTitle">✏️ 編輯細流與教案請料</h3>
+      <input type="hidden" id="ceRowIdx" />
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+        <div class="form-group"><label>時間</label><input type="text" id="ceTime" placeholder="例如：0900-1000" /></div>
+        <div class="form-group"><label>活動名稱</label><input type="text" id="ceActivity" placeholder="例如：手工書+封面" /></div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="form-group"><label>教案負責人</label><input type="text" id="ceOwner" placeholder="例如：聯隊長 / 沛羽" /></div>
+        <div class="form-group"><label>地點</label><input type="text" id="ceLocation" placeholder="例如：總會 / 活動中心" /></div>
+      </div>
+      <div class="form-group">
+        <label>教案進度</label>
+        <input type="text" id="ceProgress" placeholder="例如：已定案 / 達文西橋 / 撰寫中" />
+      </div>
+      <div class="form-group">
+        <label>教案說明</label>
+        <input type="text" id="ceDesc" placeholder="簡述課程玩法與重點..." />
+      </div>
+      <div class="form-group">
+        <label>授課材料（以頓號「、」分隔，可加 *數量，例如：童軍繩*10、壓克力顏料*2）</label>
+        <input type="text" id="ceMaterials" placeholder="例如：國旗*1、童軍繩*2、剪刀*3" />
+      </div>
+      <div style="background:#f8faf9; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px;">
+        <label style="font-size:0.78rem; font-weight:700; color:var(--primary); display:block; margin-bottom:6px;">🔍 從倉庫 805 項裝備快速搜尋並插入請料：</label>
+        <input type="text" id="ceWhSearch" class="input" style="padding:6px 10px; font-size:0.84rem;" placeholder="輸入關鍵字（如：蠟筆、童軍繩、瓦斯爐）..." oninput="renderCampWhPicker()" />
+        <div id="ceWhChips" style="margin-top:6px;"></div>
+      </div>
+      <div class="form-group">
+        <label>備註</label>
+        <input type="text" id="ceNotes" placeholder="注意事項或人力需求..." />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeCampModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveCampModal()">💾 儲存並同步三方</button>
+      </div>
+    </div>
+  </div>
 
   <!-- API 連線設定視窗 -->
   <div class="modal-backdrop" id="apiModal">
@@ -898,13 +1006,14 @@
     function switchTab(tabName, btn) {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
-      ["map", "inventory", "basket", "health", "qr", "admin", "ai", "logs"].forEach(id => {
+      ["map", "camp", "inventory", "basket", "health", "qr", "admin", "ai", "logs"].forEach(id => {
         document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
       });
       if (tabName === "logs") loadLogs();
       if (tabName === "basket") renderBasket();
       if (tabName === "health") renderHealthTab("repair");
       if (tabName === "qr") generateQrCards();
+      if (tabName === "camp") initCampTab();
     }
 
     function openApiModal() {
@@ -922,7 +1031,7 @@
       }
       closeApiModal();
       updateConnectionBadge();
-      refreshAllData();
+        refreshAllData();
     }
     function clearApiUrl() {
       localStorage.removeItem(STORAGE_KEY_API);
@@ -1533,7 +1642,7 @@
       }
       const repairItems = allItems.filter(it => it.needsRepair);
       const expiryItems = allItems.filter(it => /過期|202\d/.test(it.name));
-      const auditItems = allItems.filter(it => it.needsAudit);
+      const auditItems = allItems.filter(it => it.needsAudit && it.name);
 
       document.getElementById("healthExpCount").textContent = expiryItems.length;
       document.getElementById("healthRepairCount").textContent = repairItems.length;
@@ -1588,7 +1697,7 @@
       });
 
       const baseUrl = window.location.origin + window.location.pathname;
-      const boxes = Object.keys(boxMap).sort();
+      const boxes = Object.keys(boxMap).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const grid = document.getElementById("qrGrid");
 
       if (boxes.length === 0) {
@@ -1849,6 +1958,550 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    // -----------------------------------------------------------------------
+    // MODULE 9: 營隊三位一體指揮中心 (總召細流 × 授課教案 × 事務長備料)
+    // -----------------------------------------------------------------------
+    const DEFAULT_CAMP_SHEET_ID = "1_WPmBPCoxa1bcEbYRfiKNii_L_FbJ8kcskV8VWfPQlk";
+    const STORAGE_KEY_CAMP_SHEET = "scout_camp_sheet_id";
+    const STORAGE_KEY_CAMP_READY = "scout_camp_ext_ready";
+
+    let campRows = [];
+    let campRole = "director"; // director | instructor | quartermaster
+    let campSelectedDay = "ALL";
+    let campExtReadyMap = JSON.parse(localStorage.getItem(STORAGE_KEY_CAMP_READY) || "{}");
+    let campLoadedOnce = false;
+
+    function getCampSheetId() {
+      return localStorage.getItem(STORAGE_KEY_CAMP_SHEET) || DEFAULT_CAMP_SHEET_ID;
+    }
+
+    function extractGoogleSheetId(input) {
+      const s = (input || "").trim();
+      const m = s.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : s;
+    }
+
+    function initCampTab() {
+      const input = document.getElementById("campSheetInput");
+      if (input && !input.value) {
+        input.value = `https://docs.google.com/spreadsheets/d/${getCampSheetId()}/edit`;
+      }
+      if (!campLoadedOnce) {
+        loadCampSchedule();
+      } else {
+        renderCampView();
+      }
+    }
+
+    function importCampSheetFromInput() {
+      const raw = document.getElementById("campSheetInput").value.trim();
+      const id = extractGoogleSheetId(raw);
+      if (!id || id.length < 15) {
+        showToast("⚠️ 請貼上有效的 Google 試算表網址或 ID！");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_CAMP_SHEET, id);
+      showToast("⏳ 正在匯入新的營隊細流試算表...");
+      loadCampSchedule();
+    }
+
+    function resetDefaultCampSheet() {
+      localStorage.removeItem(STORAGE_KEY_CAMP_SHEET);
+      document.getElementById("campSheetInput").value = `https://docs.google.com/spreadsheets/d/${DEFAULT_CAMP_SHEET_ID}/edit`;
+      loadCampSchedule();
+    }
+
+    async function loadCampSchedule() {
+      const campId = getCampSheetId();
+      const apiUrl = getApiUrl();
+
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=camp_list&campSheetId=${encodeURIComponent(campId)}`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.rows)) {
+            campRows = json.rows;
+            campLoadedOnce = true;
+            buildCampFilters();
+            renderCampView();
+            return;
+          }
+        } catch (e) {
+          console.warn("GAS camp_list 失敗，改用公開試算表讀取:", e);
+        }
+      }
+
+      try {
+        const gvizUrl = `https://docs.google.com/spreadsheets/d/${campId}/gviz/tq?tqx=out:json&headers=0`;
+        const res = await fetch(gvizUrl);
+        const text = await res.text();
+        const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));
+        const rawRows = json.table.rows || [];
+        const parsed = [];
+        let currentDay = "未分類日期";
+
+        rawRows.forEach((r, idx) => {
+          if (idx === 0) return; // 跳過第 1 列標題
+          const cells = r.c || [];
+          const val = i => (cells[i] && (cells[i].f !== undefined && cells[i].f !== null ? cells[i].f : cells[i].v) !== null && (cells[i].f || cells[i].v) !== undefined)
+            ? String(cells[i].f || cells[i].v).trim() : "";
+
+          const col0 = val(0);
+          const activity = val(1);
+          const owner = val(2);
+          const desc = val(3);
+          const progress = val(4);
+          const materials = val(5);
+          const location = val(6);
+          const staffing = val(7);
+          const notes = val(8);
+
+          if (!col0 && !activity && !owner && !desc && !materials) return;
+
+          if (col0 && !activity && !materials && /^\d{1,2}\/\d{1,2}/.test(col0)) {
+            currentDay = col0;
+            return;
+          }
+
+          parsed.push({
+            rowIdx: idx + 1,
+            day: currentDay,
+            time: col0,
+            activity: activity || "(未命名活動)",
+            owner: owner,
+            desc: desc,
+            progress: progress,
+            materials: materials,
+            location: location,
+            staffing: staffing,
+            notes: notes
+          });
+        });
+
+        campRows = parsed;
+        campLoadedOnce = true;
+        buildCampFilters();
+        renderCampView();
+      } catch (err) {
+        document.getElementById("campViewContainer").innerHTML = `<div class="panel" style="color:var(--danger);">❌ 無法讀取細流試算表，請確認該試算表已開啟「知道連結的任何人皆可檢視」。</div>`;
+      }
+    }
+
+    // 智慧別名對照（讓教案口語名稱也能精準對應倉庫器材！）
+    const MATERIAL_ALIASES = {
+      "童軍棍": "小隊棍",
+      "總會旗": "總會",
+      "團旗": "童子軍旗",
+      "旗桿旗座": "旗座",
+      "旗桿": "旗座",
+      "熱熔槍": "熱熔膠槍",
+      "壓克力顏料與筆洗": "壓克力顏料",
+      "5米繩": "童軍繩",
+      "繩索器材": "童軍繩"
+    };
+
+    function parseAndMatchMaterials(materialsText) {
+      if (!materialsText || !materialsText.trim()) return [];
+      // 依頓號、逗號、換行拆解
+      const tokens = materialsText
+        .replace(/[（）\(\)]/g, "、")
+        .split(/[、,，\n\r]+/)
+        .map(s => s.trim())
+        .filter(s => s && s !== "食材確認" && s.length <= 40);
+
+      const results = [];
+      tokens.forEach(tok => {
+        let qty = 1;
+        let cleanName = tok;
+
+        // 抓「品名*數量」或「品名x數量」
+        const mStar = cleanName.match(/^(.+?)[\*xX×](\d+)/);
+        if (mStar) {
+          cleanName = mStar[1].trim();
+          qty = parseInt(mStar[2], 10) || 1;
+        } else {
+          // 抓開頭數字如「13根童軍棍」
+          const mLead = cleanName.match(/^(\d+)\s*[根條個支包組面張顆把卷盒]*\s*(.+)$/);
+          if (mLead) {
+            qty = parseInt(mLead[1], 10) || 1;
+            cleanName = mLead[2].trim();
+          }
+        }
+        cleanName = cleanName.replace(/[\*\?\？]+$/g, "").trim();
+        if (!cleanName || cleanName.length < 2) return;
+
+        // 嘗試對應倉庫 805 項真實器材
+        let searchKey = cleanName;
+        for (const alias in MATERIAL_ALIASES) {
+          if (cleanName.includes(alias)) {
+            searchKey = MATERIAL_ALIASES[alias];
+            break;
+          }
+        }
+
+        const matchedItem = allItems.find(it =>
+          it.name.toUpperCase() === searchKey.toUpperCase() ||
+          it.name.includes(searchKey) ||
+          (searchKey.length >= 2 && cleanName.includes(it.name) && it.name.length >= 2)
+        );
+
+        if (matchedItem) {
+          const isShort = matchedItem.available < qty || matchedItem.isOut;
+          results.push({
+            raw: tok,
+            name: cleanName,
+            qty: qty,
+            type: isShort ? "SHORTAGE" : "IN_STOCK",
+            whItem: matchedItem
+          });
+        } else {
+          results.push({
+            raw: tok,
+            name: cleanName,
+            qty: qty,
+            type: "EXTERNAL",
+            whItem: null
+          });
+        }
+      });
+      return results;
+    }
+
+    function buildCampFilters() {
+      const days = [...new Set(campRows.map(r => r.day))];
+      const dayEl = document.getElementById("campDayPills");
+      dayEl.innerHTML = `<button class="pill ${campSelectedDay === "ALL" ? "active" : ""}" onclick="setCampDay('ALL')">全部日期 (${campRows.length})</button>` +
+        days.map(d => `<button class="pill ${campSelectedDay === d ? "active" : ""}" onclick="setCampDay('${escapeHtml(d)}')">📅 ${escapeHtml(d)}</button>`).join("");
+
+      const owners = [...new Set(campRows.map(r => r.owner).filter(Boolean))];
+      const sel = document.getElementById("campOwnerFilter");
+      const curVal = sel.value || "ALL";
+      sel.innerHTML = `<option value="ALL">👤 全部教案負責人 (${owners.length}人)</option>` +
+        owners.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("");
+      sel.value = owners.includes(curVal) ? curVal : "ALL";
+    }
+
+    function setCampDay(day) {
+      campSelectedDay = day;
+      buildCampFilters();
+      renderCampView();
+    }
+
+    function switchCampRole(role, btn) {
+      campRole = role;
+      ["roleBtnDirector", "roleBtnInstructor", "roleBtnQuartermaster"].forEach(id => {
+        document.getElementById(id).classList.remove("active");
+      });
+      if (btn) btn.classList.add("active");
+      renderCampView();
+    }
+
+    function getFilteredCampRows() {
+      const ownerFilter = document.getElementById("campOwnerFilter").value || "ALL";
+      return campRows.filter(r => {
+        if (campSelectedDay !== "ALL" && r.day !== campSelectedDay) return false;
+        if (ownerFilter !== "ALL" && r.owner !== ownerFilter) return false;
+        return true;
+      });
+    }
+
+    function renderCampView() {
+      const rows = getFilteredCampRows();
+
+      // 彙算全體 KPI
+      let inStockTotal = 0, shortTotal = 0, extTotal = 0;
+      const enriched = rows.map(r => {
+        const mats = parseAndMatchMaterials(r.materials);
+        mats.forEach(m => {
+          if (m.type === "IN_STOCK") inStockTotal++;
+          else if (m.type === "SHORTAGE") shortTotal++;
+          else extTotal++;
+        });
+        return { ...r, parsedMats: mats };
+      });
+
+      document.getElementById("campKpiTotal").textContent = rows.length;
+      document.getElementById("campKpiMatched").textContent = inStockTotal;
+      document.getElementById("campKpiShort").textContent = shortTotal;
+      document.getElementById("campKpiExternal").textContent = extTotal;
+
+      const container = document.getElementById("campViewContainer");
+      if (enriched.length === 0) {
+        container.innerHTML = `<div class="panel" style="text-align:center; color:var(--muted);">目前篩選條件無細流資料。</div>`;
+        return;
+      }
+
+      if (campRole === "director") {
+        // 👑 總召視角：細流總控時間軸
+        container.innerHTML = enriched.map(r => {
+          const hasShort = r.parsedMats.some(m => m.type === "SHORTAGE");
+          const hasExt = r.parsedMats.some(m => m.type === "EXTERNAL");
+          const matStatus = r.parsedMats.length === 0 ? "無需器材" : (hasShort ? "🔴 庫存不足" : (hasExt ? "🟡 含外購項" : "🟢 倉庫齊全"));
+          const badgeCls = hasShort ? "out" : (hasExt ? "warn" : "");
+
+          const chipsHtml = r.parsedMats.map(m => {
+            if (m.whItem) {
+              const cls = m.type === "SHORTAGE" ? "has-out" : "";
+              return `<span class="box-chip ${cls}" title="點擊在地圖上導航" onclick="locateItemOnMap('${escapeHtml(m.whItem.location)}','${escapeHtml(m.whItem.name)}')">
+                ${m.type === "SHORTAGE" ? "🔴" : "🟢"} [${escapeHtml(m.whItem.location)}] ${escapeHtml(m.whItem.name)} ×${m.qty} (剩${m.whItem.available})
+              </span>`;
+            }
+            return `<span class="box-chip" style="background:#fffbeb; border-color:#fcd34d; color:#92400e;">🛒 外購：${escapeHtml(m.name)} ×${m.qty}</span>`;
+          }).join("");
+
+          return `
+            <div class="panel" style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <span class="loc-badge">📅 ${escapeHtml(r.day)} ${escapeHtml(r.time || "")}</span>
+                  <span class="status-badge ${badgeCls}" style="margin-left:6px;">${matStatus}</span>
+                  ${r.owner ? `<span class="status-badge" style="background:var(--info-soft); color:var(--info); margin-left:6px;">👤 ${escapeHtml(r.owner)}</span>` : ""}
+                  ${r.location ? `<span style="font-size:0.8rem; color:var(--muted); margin-left:6px;">📍 ${escapeHtml(r.location)}</span>` : ""}
+                  <h3 style="font-size:1.1rem; margin-top:6px;">${escapeHtml(r.activity)}</h3>
+                </div>
+                <button class="btn btn-sm btn-outline" onclick="openCampEditModal(${r.rowIdx})">✏️ 編輯細流 / 教案</button>
+              </div>
+              ${r.desc ? `<p style="font-size:0.86rem; color:#374151; margin-top:6px;">📖 <strong>教案說明：</strong>${escapeHtml(r.desc)}</p>` : ""}
+              ${r.progress ? `<p style="font-size:0.83rem; color:var(--primary); margin-top:4px;">📌 <strong>教案進度：</strong>${escapeHtml(r.progress)}</p>` : ""}
+              ${chipsHtml ? `<div style="margin-top:8px;">${chipsHtml}</div>` : ""}
+              ${r.notes ? `<p style="font-size:0.8rem; color:var(--muted); margin-top:6px;">💬 備註：${escapeHtml(r.notes)}</p>` : ""}
+            </div>
+          `;
+        }).join("");
+      } else if (campRole === "instructor") {
+        // 📖 聯隊長／授課人員視角：教案與請料表格
+        container.innerHTML = `
+          <div class="panel" style="overflow-x:auto;">
+            <h3 style="font-size:1.05rem; color:var(--info); margin-bottom:10px;">📖 授課人員教案與倉庫請料工作台</h3>
+            <table>
+              <thead><tr><th>日期 / 時間</th><th>活動</th><th>負責人</th><th>教案進度與說明</th><th>請料清單 (自動對庫存)</th><th>操作</th></tr></thead>
+              <tbody>
+                ${enriched.map(r => `<tr>
+                  <td><strong>${escapeHtml(r.day)}</strong><br/><span style="font-size:0.78rem; color:var(--muted);">${escapeHtml(r.time)}</span></td>
+                  <td><strong>${escapeHtml(r.activity)}</strong></td>
+                  <td>${escapeHtml(r.owner || "未指派")}</td>
+                  <td style="max-width:260px;">
+                    ${r.progress ? `<span class="status-badge">${escapeHtml(r.progress)}</span><br/>` : `<span class="status-badge warn">待填進度</span><br/>`}
+                    <span style="font-size:0.8rem; color:var(--muted);">${escapeHtml(r.desc || "尚未填寫說明")}</span>
+                  </td>
+                  <td style="max-width:280px;">
+                    ${r.parsedMats.length === 0 ? `<span style="color:var(--muted); font-size:0.8rem;">無</span>` :
+                      r.parsedMats.map(m => m.whItem
+                        ? `<div style="font-size:0.8rem;">${m.type==="SHORTAGE"?"🔴":"🟢"} [${escapeHtml(m.whItem.location)}] ${escapeHtml(m.whItem.name)} ×${m.qty}</div>`
+                        : `<div style="font-size:0.8rem; color:#92400e;">🛒 ${escapeHtml(m.name)} ×${m.qty}</div>`
+                      ).join("")}
+                  </td>
+                  <td><button class="btn btn-sm btn-primary" onclick="openCampEditModal(${r.rowIdx})">✏️ 編輯教案 / 請料</button></td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        // 📦 事務長視角：全營隊備料總表 (彙總倉庫可領 vs 缺口 vs 採購清單)
+        const whMap = {};
+        const extList = [];
+        enriched.forEach(r => {
+          r.parsedMats.forEach(m => {
+            if (m.whItem) {
+              const key = `${m.whItem.location}_${m.whItem.name}`;
+              if (!whMap[key]) whMap[key] = { item: m.whItem, totalDemand: 0, usedBy: [] };
+              whMap[key].totalDemand += m.qty;
+              whMap[key].usedBy.push(`${r.day} ${r.activity}(×${m.qty})`);
+            } else {
+              extList.push({ day: r.day, activity: r.activity, name: m.name, qty: m.qty, key: `${r.rowIdx}_${m.name}` });
+            }
+          });
+        });
+
+        const whEntries = Object.values(whMap);
+        const shortageEntries = whEntries.filter(e => e.totalDemand > e.item.available || e.item.isOut);
+
+        container.innerHTML = `
+          ${shortageEntries.length > 0 ? `
+            <div class="panel" style="margin-bottom:16px; border-left:5px solid var(--danger);">
+              <h3 style="font-size:1.05rem; color:var(--danger); margin-bottom:8px;">🔴 庫存不足 / 同營隊需求超額警示 (${shortageEntries.length} 項)</h3>
+              <table><thead><tr><th>櫃位</th><th>器材名稱</th><th>全營隊需求總數</th><th>倉庫現存</th><th>使用活動</th></tr></thead><tbody>
+              ${shortageEntries.map(e => `<tr>
+                <td><span class="loc-badge">${escapeHtml(e.item.location)}</span></td>
+                <td><strong>${escapeHtml(e.item.name)}</strong></td>
+                <td style="color:var(--danger); font-weight:800;">${e.totalDemand} ${escapeHtml(e.item.unit)}</td>
+                <td>${e.item.available} ${escapeHtml(e.item.unit)}</td>
+                <td style="font-size:0.8rem;">${escapeHtml(e.usedBy.join("、"))}</td>
+              </tr>`).join("")}
+              </tbody></table>
+            </div>` : ""}
+
+          <div class="panel" style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h3 style="font-size:1.05rem; color:var(--primary);">🏢 倉庫現有可領用總表 (${whEntries.length} 項)</h3>
+              <button class="btn btn-sm btn-accent" onclick="addAllCampMatchedToBasket()">🎒 全部加入活動裝備籃</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table><thead><tr><th>櫃位</th><th>器材名稱</th><th>需求 / 現存</th><th>使用活動</th><th>操作</th></tr></thead><tbody>
+              ${whEntries.length === 0 ? `<tr><td colspan="5" style="text-align:center; color:var(--muted);">目前篩選日期無倉庫對應器材。</td></tr>` :
+                whEntries.map(e => {
+                  const sk = encodeURIComponent(`${e.item.location}_${e.item.name}`);
+                  return `<tr>
+                    <td><span class="loc-badge" onclick="locateItemOnMap('${escapeHtml(e.item.location)}','${escapeHtml(e.item.name)}')">📍 ${escapeHtml(e.item.location)}</span></td>
+                    <td><strong>${escapeHtml(e.item.name)}</strong></td>
+                    <td>需求 <strong>${e.totalDemand}</strong> / 剩 ${e.item.available} ${escapeHtml(e.item.unit)}</td>
+                    <td style="font-size:0.8rem; color:var(--muted);">${escapeHtml(e.usedBy.join("、"))}</td>
+                    <td>
+                      <button class="btn btn-sm btn-info" onclick="locateItemOnMap('${escapeHtml(e.item.location)}','${escapeHtml(e.item.name)}')">🗺️ 導航</button>
+                      <button class="btn btn-sm btn-accent" onclick="addToBasket('${sk}', ${e.totalDemand})">🎒 裝籃</button>
+                    </td>
+                  </tr>`;
+                }).join("")}
+              </tbody></table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="font-size:1.05rem; color:var(--accent); margin-bottom:10px;">🛒 需外購 / 自備採購清單 (${extList.length} 項)</h3>
+            <div style="overflow-x:auto;">
+              <table><thead><tr><th>備妥勾選</th><th>日期 / 活動</th><th>需外購或自備項目</th><th>數量</th></tr></thead><tbody>
+              ${extList.length === 0 ? `<tr><td colspan="4" style="text-align:center; color:var(--muted);">🟢 所有項目倉庫皆有庫存，無需外購！</td></tr>` :
+                extList.map(ex => {
+                  const checked = !!campExtReadyMap[ex.key];
+                  return `<tr style="${checked ? "opacity:0.55; text-decoration:line-through;" : ""}">
+                    <td><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleExternalReady('${escapeHtml(ex.key)}')" /> ${checked ? "✅ 已備妥" : "待處理"}</td>
+                    <td>${escapeHtml(ex.day)} ${escapeHtml(ex.activity)}</td>
+                    <td><strong>${escapeHtml(ex.name)}</strong></td>
+                    <td>×${ex.qty}</td>
+                  </tr>`;
+                }).join("")}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function toggleExternalReady(key) {
+      campExtReadyMap[key] = !campExtReadyMap[key];
+      localStorage.setItem(STORAGE_KEY_CAMP_READY, JSON.stringify(campExtReadyMap));
+      renderCampView();
+    }
+
+    function addAllCampMatchedToBasket() {
+      const rows = getFilteredCampRows();
+      let count = 0;
+      rows.forEach(r => {
+        parseAndMatchMaterials(r.materials).forEach(m => {
+          if (m.whItem && m.whItem.available > 0) {
+            addToBasket(encodeURIComponent(`${m.whItem.location}_${m.whItem.name}`), m.qty);
+            count++;
+          }
+        });
+      });
+      if (count > 0) {
+        showToast(`🎒 已將營隊所需的 ${count} 筆倉庫裝備全數裝入活動裝備籃！`);
+      } else {
+        showToast("ℹ️ 目前篩選範圍沒有可裝籃的倉庫器材。");
+      }
+    }
+
+    function openCampEditModal(rowIdx) {
+      const r = campRows.find(x => x.rowIdx === rowIdx);
+      if (!r) return;
+      document.getElementById("campModalTitle").textContent = `✏️ 編輯細流與教案（${r.day}）`;
+      document.getElementById("ceRowIdx").value = r.rowIdx;
+      document.getElementById("ceTime").value = r.time || "";
+      document.getElementById("ceActivity").value = r.activity || "";
+      document.getElementById("ceOwner").value = r.owner || "";
+      document.getElementById("ceLocation").value = r.location || "";
+      document.getElementById("ceProgress").value = r.progress || "";
+      document.getElementById("ceDesc").value = r.desc || "";
+      document.getElementById("ceMaterials").value = r.materials || "";
+      document.getElementById("ceNotes").value = r.notes || "";
+      document.getElementById("ceWhSearch").value = "";
+      document.getElementById("ceWhChips").innerHTML = "";
+      document.getElementById("campEditModal").classList.add("show");
+    }
+
+    function openCampAddModal() {
+      document.getElementById("campModalTitle").textContent = "➕ 新增營隊細流活動";
+      document.getElementById("ceRowIdx").value = "";
+      ["ceTime", "ceActivity", "ceOwner", "ceLocation", "ceProgress", "ceDesc", "ceMaterials", "ceNotes", "ceWhSearch"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("ceWhChips").innerHTML = "";
+      document.getElementById("campEditModal").classList.add("show");
+    }
+
+    function closeCampModal() {
+      document.getElementById("campEditModal").classList.remove("show");
+    }
+
+    function renderCampWhPicker() {
+      const q = document.getElementById("ceWhSearch").value.trim().toUpperCase();
+      const area = document.getElementById("ceWhChips");
+      if (!q) { area.innerHTML = ""; return; }
+      const hits = allItems.filter(it => it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q)).slice(0, 8);
+      area.innerHTML = hits.map(it => `<span class="box-chip" onclick="insertMaterialToCamp('${escapeHtml(it.name)}')">+ [${escapeHtml(it.location)}] ${escapeHtml(it.name)} (剩${it.available})</span>`).join("");
+    }
+
+    function insertMaterialToCamp(name) {
+      const inp = document.getElementById("ceMaterials");
+      const cur = inp.value.trim();
+      inp.value = cur ? `${cur}、${name}*1` : `${name}*1`;
+      showToast(`✅ 已插入請料：「${name}*1」`);
+    }
+
+    async function saveCampModal() {
+      const rowIdx = parseInt(document.getElementById("ceRowIdx").value, 10);
+      const payload = {
+        source: "WEB_DASHBOARD",
+        action: rowIdx ? "camp_update" : "camp_add",
+        campSheetId: getCampSheetId(),
+        rowIdx: rowIdx || undefined,
+        time: document.getElementById("ceTime").value.trim(),
+        activity: document.getElementById("ceActivity").value.trim(),
+        owner: document.getElementById("ceOwner").value.trim(),
+        location: document.getElementById("ceLocation").value.trim(),
+        progress: document.getElementById("ceProgress").value.trim(),
+        desc: document.getElementById("ceDesc").value.trim(),
+        materials: document.getElementById("ceMaterials").value.trim(),
+        notes: document.getElementById("ceNotes").value.trim(),
+        user: document.getElementById("userNameInput").value.trim() || "營隊幹部"
+      };
+
+      if (!payload.activity) { showToast("⚠️ 請填寫活動名稱！"); return; }
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        showToast("⏳ 正在同步寫入營隊細流試算表...");
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload),
+            redirect: "follow"
+          });
+          const json = await res.json();
+          showToast(json.message || "儲存完成！");
+          closeCampModal();
+          await loadCampSchedule();
+          return;
+        } catch (err) {
+          showToast("❌ 後端寫入失敗，請確認 API 連線設定");
+          return;
+        }
+      }
+
+      // 預覽模式即時更新三方視角
+      if (rowIdx) {
+        const target = campRows.find(r => r.rowIdx === rowIdx);
+        if (target) Object.assign(target, payload);
+      } else {
+        campRows.push({ ...payload, rowIdx: campRows.length + 100, day: campSelectedDay === "ALL" ? "新增活動" : campSelectedDay });
+      }
+      closeCampModal();
+      buildCampFilters();
+      renderCampView();
+      showToast("✨ [預覽] 已同步更新總召／教案／事務長三方畫面！(連線 API 即可寫回試算表)");
     }
 
     refreshAllData();

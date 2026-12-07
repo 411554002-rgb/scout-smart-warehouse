@@ -26,6 +26,7 @@ const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
 const LINE_CHANNEL_ACCESS_TOKEN = SCRIPT_PROPERTIES.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
 const GEMINI_API_KEY = SCRIPT_PROPERTIES.getProperty("GEMINI_API_KEY");
 const TARGET_SPREADSHEET_ID = SCRIPT_PROPERTIES.getProperty("SPREADSHEET_ID") || "1narSASC-lVSBgzPSDh_T18MuwizGU7UtDv_GOXfzT4M";
+const DEFAULT_CAMP_SPREADSHEET_ID = SCRIPT_PROPERTIES.getProperty("CAMP_SPREADSHEET_ID") || "1_WPmBPCoxa1bcEbYRfiKNii_L_FbJ8kcskV8VWfPQlk";
 
 const CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
 
@@ -126,6 +127,10 @@ function doGet(e) {
       const reply = askGeminiKitAdvisor(q || "你好", user);
       return createApiResponse({ success: true, reply: reply }, callback);
     }
+    if (action === "camp_list") {
+      const campId = (e.parameter.campSheetId || "").trim();
+      return createApiResponse(getCampScheduleData(campId), callback);
+    }
 
     return createApiResponse({ success: false, message: "未知的 action 參數" }, callback);
   } catch (err) {
@@ -173,6 +178,12 @@ function doPost(e) {
       if (act === "ask") {
         const reply = askGeminiKitAdvisor(postData.question || "", user);
         return createApiResponse({ success: true, reply: reply });
+      }
+      if (act === "camp_update") {
+        return createApiResponse(updateCampActivityRow(postData, user));
+      }
+      if (act === "camp_add") {
+        return createApiResponse(addCampActivityRow(postData, user));
       }
       return createApiResponse({ success: false, message: "未知操作" });
     }
@@ -1251,4 +1262,114 @@ function replyLinePayloads(replyToken, payloadMessages) {
   if (res.getResponseCode() !== 200) {
     console.error("LINE 回覆失敗:", res.getContentText());
   }
+}
+
+// =============================================================================
+// 營隊三位一體指揮中心 (總召細流 × 教案編輯 × 事務長備料) API
+// =============================================================================
+
+function getCampSheet(overrideSheetId) {
+  const id = (overrideSheetId || DEFAULT_CAMP_SPREADSHEET_ID || "").trim();
+  if (!id) return null;
+  try {
+    const ss = SpreadsheetApp.openById(id);
+    return ss ? ss.getSheets()[0] : null;
+  } catch (e) {
+    console.warn("無法開啟營隊細流試算表:", e.toString());
+    return null;
+  }
+}
+
+function getCampScheduleData(overrideSheetId) {
+  const sheet = getCampSheet(overrideSheetId);
+  if (!sheet) return { success: false, message: "無法開啟營隊細流試算表，請確認 ID 與共享權限。" };
+
+  const data = sheet.getDataRange().getValues();
+  const rows = [];
+  let currentDay = "未分類日期";
+
+  for (let r = 1; r < data.length; r++) {
+    const row = data[r];
+    const col0 = (row[0] || "").toString().trim();
+    const activity = (row[1] || "").toString().trim();
+    const owner = (row[2] || "").toString().trim();
+    const desc = (row[3] || "").toString().trim();
+    const progress = (row[4] || "").toString().trim();
+    const materials = (row[5] || "").toString().trim();
+    const location = (row[6] || "").toString().trim();
+    const staffing = (row[7] || "").toString().trim();
+    const notes = (row[8] || "").toString().trim();
+
+    if (!col0 && !activity && !owner && !desc && !materials) continue;
+
+    // 偵測日期分隔列 (如 1/29, 1/30, 2/2（一）)
+    if (col0 && !activity && !materials && /^\d{1,2}\/\d{1,2}/.test(col0)) {
+      currentDay = col0;
+      continue;
+    }
+
+    rows.push({
+      rowIdx: r + 1,
+      day: currentDay,
+      time: col0,
+      activity: activity || "(未命名活動)",
+      owner: owner,
+      desc: desc,
+      progress: progress,
+      materials: materials,
+      location: location,
+      staffing: staffing,
+      notes: notes
+    });
+  }
+
+  return { success: true, sheetName: sheet.getName(), count: rows.length, rows: rows };
+}
+
+function updateCampActivityRow(payload, user) {
+  const sheet = getCampSheet(payload.campSheetId);
+  if (!sheet) return { success: false, message: "無法開啟營隊細流試算表。" };
+
+  const rowIdx = parseInt(payload.rowIdx, 10);
+  if (!rowIdx || rowIdx < 2) return { success: false, message: "無效的細流列索引" };
+
+  const values = [[
+    (payload.time || "").toString(),
+    (payload.activity || "").toString(),
+    (payload.owner || "").toString(),
+    (payload.desc || "").toString(),
+    (payload.progress || "").toString(),
+    (payload.materials || "").toString(),
+    (payload.location || "").toString(),
+    (payload.staffing || "").toString(),
+    (payload.notes || "").toString()
+  ]];
+
+  sheet.getRange(rowIdx, 1, 1, 9).setValues(values);
+  SpreadsheetApp.flush();
+
+  return { success: true, message: `✅ 已同步更新「${payload.activity}」細流與教案資料！` };
+}
+
+function addCampActivityRow(payload, user) {
+  const sheet = getCampSheet(payload.campSheetId);
+  if (!sheet) return { success: false, message: "無法開啟營隊細流試算表。" };
+
+  const activity = (payload.activity || "").toString().trim();
+  if (!activity) return { success: false, message: "請填寫活動名稱！" };
+
+  sheet.appendRow([
+    (payload.time || "").toString(),
+    activity,
+    (payload.owner || "").toString(),
+    (payload.desc || "").toString(),
+    (payload.progress || "").toString(),
+    (payload.materials || "").toString(),
+    (payload.location || "").toString(),
+    (payload.staffing || "").toString(),
+    (payload.notes || "").toString()
+  ]);
+  SpreadsheetApp.flush();
+
+  return { success: true, message: `✅ 已新增活動「${activity}」至營隊細流試算表！` };
 }
