@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>🏕️ 童軍智慧雲端管理平台｜雙場域入口</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
     :root {
       --primary: #1b4332;
@@ -260,6 +261,7 @@
           <span class="dot warn" id="connDot"></span>
           <span id="connText">即時試算表檢視模式</span>
         </div>
+        <a href="mobile.html" class="btn btn-accent">📱 手機行動版</a>
         <button class="btn btn-light" onclick="openApiModal()">⚙️ 共用 API 連線設定</button>
       </div>
     </div>
@@ -327,6 +329,22 @@
         </div>
         <a href="camp.html" class="btn btn-accent cta-btn">🏕️ 進入營隊三位一體指揮中心 →</a>
       </article>
+    </section>
+
+    <!-- 手機行動版專屬橫幅 + 現場掃碼 QR Code -->
+    <section style="background:linear-gradient(135deg,#0f172a 0%,#1b4332 100%); color:#fff; border-radius:20px; padding:22px 26px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; box-shadow:0 10px 28px rgba(15,23,42,0.14);">
+      <div style="flex:1; min-width:260px;">
+        <div style="display:inline-block; background:rgba(255,255,255,0.16); padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; margin-bottom:8px;">📱 Mobile-First 專屬介面</div>
+        <h3 style="font-size:1.3rem; font-weight:900; margin-bottom:6px;">手機行動版 App（站在鐵櫃前單手操作）</h3>
+        <p style="font-size:0.88rem; opacity:0.9; line-height:1.6; margin-bottom:14px;">
+          專為手機螢幕打造的底部導覽列介面：支援單手一鍵借還、行動倉庫地圖找箱、營隊備料勾選與裝備籃，資料與電腦版即時互通！
+        </p>
+        <a href="mobile.html" class="btn btn-accent" style="padding:11px 20px; font-size:0.92rem;">📱 立即開啟手機行動版 →</a>
+      </div>
+      <div style="background:#fff; color:#111827; padding:12px; border-radius:14px; text-align:center; min-width:142px;">
+        <div id="mobileQrBox" style="line-height:0;"></div>
+        <div style="font-size:0.74rem; font-weight:800; color:#1b4332; margin-top:6px;">手機掃碼直接開啟</div>
+      </div>
     </section>
 
     <section class="sync-banner">
@@ -478,6 +496,17 @@
       }
     }
 
+    function renderMobileQr() {
+      const box = document.getElementById("mobileQrBox");
+      if (!box || typeof qrcode !== "function") return;
+      const mobileUrl = new URL("mobile.html", window.location.href).href;
+      const qr = qrcode(0, "M");
+      qr.addData(mobileUrl);
+      qr.make();
+      box.innerHTML = qr.createImgTag(3, 4);
+    }
+
+    renderMobileQr();
     loadLiveSummary();
   </script>
 </body>

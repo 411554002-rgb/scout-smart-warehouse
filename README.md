@@ -5,6 +5,7 @@
 
 🌐 **線上公開網頁版系統 (GitHub Pages)**：  
 - **雙場域入口首頁 (Portal)**：https://411554002-rgb.github.io/scout-smart-warehouse/
+- **📱 手機行動版 App**：https://411554002-rgb.github.io/scout-smart-warehouse/mobile.html
 - **🏢 營隊外時間｜日常庫房管理系統**：https://411554002-rgb.github.io/scout-smart-warehouse/warehouse.html
 - **🏕️ 營隊時間｜營隊三位一體指揮中心**：https://411554002-rgb.github.io/scout-smart-warehouse/camp.html
 

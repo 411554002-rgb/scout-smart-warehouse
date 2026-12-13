@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b4332" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>📱 童軍庫房行動版 App — 隨手查借 × 營隊備料</title>
+  <style>
+    :root {
+      --primary: #1b4332;
+      --primary-light: #2d6a4f;
+      --accent: #d97706;
+      --danger: #dc2626;
+      --info: #2563eb;
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --nav-h: 66px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: #e5ece8;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: var(--bg);
+      position: relative;
+      padding-bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));
+      box-shadow: 0 0 40px rgba(0,0,0,0.12);
+    }
+
+    /* Sticky Mobile Header */
+    .m-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%);
+      color: #fff;
+      padding: 12px 14px 10px;
+      box-shadow: 0 2px 12px rgba(27, 67, 50, 0.22);
+    }
+    .m-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .m-brand { display: flex; align-items: center; gap: 8px; }
+    .m-brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(255,255,255,0.18);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .m-brand h1 { font-size: 1.02rem; font-weight: 800; line-height: 1.2; }
+    .m-brand small { font-size: 0.7rem; opacity: 0.85; display: flex; align-items: center; gap: 5px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; display: inline-block; }
+    .dot.warn { background: #fbbf24; }
+
+    .m-hdr-btns { display: flex; gap: 6px; }
+    .icon-btn {
+      border: none; background: rgba(255,255,255,0.18); color: #fff;
+      height: 34px; padding: 0 10px; border-radius: 10px;
+      font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+    }
+    .icon-btn:active { background: rgba(255,255,255,0.3); }
+
+    /* Express QR Banner */
+    .express-bar {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+      color: #fff; padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.84rem; font-weight: 700;
+    }
+    .express-bar button {
+      background: #fff; color: #b45309; border: none; border-radius: 8px;
+      padding: 5px 10px; font-size: 0.76rem; font-weight: 800; cursor: pointer;
+    }
+
+    /* Main Content */
+    .m-content { padding: 12px; }
+    .hidden { display: none !important; }
+
+    /* Quick User Bar */
+    .user-strip {
+      display: flex; align-items: center; gap: 8px;
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px 12px; margin-bottom: 10px;
+    }
+    .user-strip label { font-size: 0.78rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .user-strip input {
+      border: none; outline: none; flex: 1; font-size: 0.9rem; font-weight: 700; color: var(--primary);
+      background: transparent;
+    }
+
+    /* Search Input */
+    .search-box {
+      display: flex; gap: 8px; margin-bottom: 10px;
+    }
+    .m-input {
+      flex: 1; padding: 11px 14px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: #fff;
+      font-size: 0.95rem; outline: none; width: 100%;
+    }
+    .m-input:focus { border-color: var(--primary-light); }
+
+    /* Horizontal Scroll Pills */
+    .h-pills {
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .h-pills::-webkit-scrollbar { display: none; }
+    .pill {
+      flex-shrink: 0; border: 1px solid var(--border); background: #fff; color: #374151;
+      padding: 7px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .pill.accent.active { background: var(--accent); border-color: var(--accent); }
+
+    /* Mini KPI Strip */
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .kpi-mini {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 10px; text-align: center;
+    }
+    .kpi-mini .v { font-size: 1.2rem; font-weight: 900; color: var(--primary); }
+    .kpi-mini .v.danger { color: var(--danger); }
+    .kpi-mini .v.warn { color: var(--accent); }
+    .kpi-mini .l { font-size: 0.7rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+    /* Mobile Item Card */
+    .m-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 13px; margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .m-card-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;
+    }
+    .loc-tag {
+      background: #e9f5ef; color: var(--primary); font-weight: 800; font-size: 0.78rem;
+      padding: 3px 9px; border-radius: 7px; cursor: pointer;
+    }
+    .st-tag {
+      font-size: 0.74rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: #ecfdf5; color: #047857;
+    }
+    .st-tag.out { background: #fef2f2; color: var(--danger); }
+    .st-tag.warn { background: #fffbeb; color: #b45309; }
+
+    .m-item-name { font-size: 1.02rem; font-weight: 800; margin-bottom: 6px; color: #111827; }
+    .m-stock-meta {
+      display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px;
+    }
+    .prog-bg { height: 6px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+    .prog-fill { height: 100%; background: var(--primary-light); border-radius: 999px; }
+    .prog-fill.out { background: var(--danger); }
+
+    .m-actions {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px;
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #f9fafb; color: #374151; border: 1px solid var(--border); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-full { width: 100%; padding: 12px; font-size: 0.92rem; }
+
+    /* Mobile Map */
+    .map-wrap {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px; margin-bottom: 10px;
+    }
+    .map-wrap svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+    .cab-shape { cursor: pointer; transition: opacity 0.15s; }
+    .cab-shape:active { opacity: 0.75; }
+    .cab-selected { stroke: #d97706 !important; stroke-width: 4 !important; }
+    .route-line {
+      fill: none; stroke: #ea580c; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 10 8; animation: dashMove 1s linear infinite;
+    }
+    @keyframes dashMove { to { stroke-dashoffset: -36; } }
+    .nav-hint {
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      border-radius: 10px; padding: 9px 12px; font-size: 0.82rem; font-weight: 700; margin-top: 8px;
+    }
+    .box-chip {
+      display: inline-block; background: #f3f4f6; border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 9px; font-size: 0.8rem; font-weight: 700;
+      margin: 3px 4px 3px 0; cursor: pointer;
+    }
+    .box-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Camp Cards */
+    .camp-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 13px; margin-bottom: 10px;
+      border-left: 4px solid var(--accent);
+    }
+    .camp-meta { font-size: 0.76rem; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .camp-title { font-size: 0.98rem; font-weight: 800; color: #111827; margin-bottom: 6px; }
+    .mat-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.75rem; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+      margin: 2px 4px 2px 0;
+    }
+    .mat-ok { background: #ecfdf5; color: #047857; }
+    .mat-short { background: #fef2f2; color: #dc2626; }
+    .mat-ext { background: #fffbeb; color: #b45309; }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 50;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.06);
+    }
+    .bnav-btn {
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 0.72rem; font-weight: 700; cursor: pointer; position: relative;
+    }
+    .bnav-btn .ico { font-size: 1.32rem; line-height: 1; }
+    .bnav-btn.active { color: var(--primary); }
+    .bnav-btn.active::before {
+      content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
+      background: var(--primary); border-radius: 0 0 4px 4px;
+    }
+    .bnav-badge {
+      position: absolute; top: 6px; right: calc(50% - 22px);
+      background: var(--accent); color: #fff; font-size: 0.68rem; font-weight: 800;
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: flex-end; justify-content: center; z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .sheet-modal {
+      background: #fff; width: 100%; max-width: 480px;
+      border-radius: 20px 20px 0 0; padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+    }
+    .sheet-modal h3 { font-size: 1.05rem; color: var(--primary); margin-bottom: 8px; }
+    .toast {
+      position: fixed; bottom: calc(var(--nav-h) + 14px); left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: #111827; color: #fff; padding: 10px 16px; border-radius: 12px;
+      font-size: 0.84rem; font-weight: 700; opacity: 0; pointer-events: none;
+      transition: all 0.22s ease; z-index: 120; max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部行動列 -->
+    <header class="m-header">
+      <div class="m-header-top">
+        <div class="m-brand">
+          <div class="m-brand-icon">📱</div>
+          <div>
+            <h1>童軍庫房行動版</h1>
+            <small><span class="dot warn" id="connDot"></span><span id="connText">檢視模式</span></small>
+          </div>
+        </div>
+        <div class="m-hdr-btns">
+          <button class="icon-btn" onclick="openApiModal()">⚙️ API</button>
+          <button class="icon-btn" onclick="refreshAllData()">🔄</button>
+          <a href="index.html" class="icon-btn">💻 電腦版</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- QR 掃碼專頁橫幅 -->
+    <div id="expressBoxBar" class="express-bar hidden">
+      <span>📦 箱號速借模式：<strong id="expressBoxCode"></strong></span>
+      <button onclick="clearExpressBox()">看全部</button>
+    </div>
+
+    <main class="m-content">
+      <!-- 共用借用人快填條 -->
+      <div class="user-strip">
+        <label for="mUserName">👤 我是：</label>
+        <input type="text" id="mUserName" placeholder="輸入姓名或小隊（自動記憶）" oninput="saveMobileUser()" />
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 1: 速查借還 -->
+      <!-- ================================================================ -->
+      <section id="view-inv">
+        <div class="kpi-strip">
+          <div class="kpi-mini"><div class="v" id="kpiTotal">--</div><div class="l">總建檔器材</div></div>
+          <div class="kpi-mini"><div class="v" id="kpiAvail">--</div><div class="l">正常在庫</div></div>
+          <div class="kpi-mini"><div class="v danger" id="kpiOut">--</div><div class="l">已借完</div></div>
+        </div>
+
+        <div class="search-box">
+          <input type="search" id="mSearchInput" class="m-input" placeholder="🔍 搜器材名稱或櫃號（虎頭鉗、A1-2）..." oninput="renderMobileItems()" />
+        </div>
+
+        <div class="h-pills" id="zonePills">
+          <button class="pill active" onclick="setZone('ALL', this)">全部</button>
+          <button class="pill" onclick="setZone('A', this)">🔨 A櫃</button>
+          <button class="pill" onclick="setZone('B', this)">⛺ B櫃</button>
+          <button class="pill" onclick="setZone('C', this)">🍳 C櫃</button>
+          <button class="pill" onclick="setZone('D', this)">🎨 D櫃</button>
+          <button class="pill" onclick="setZone('E', this)">📦 E櫃</button>
+          <button class="pill" onclick="setZone('F', this)">🧰 F櫃</button>
+          <button class="pill" onclick="setZone('OUT', this)">🔴 缺貨</button>
+        </div>
+
+        <div id="mItemsList"></div>
+        <button id="mLoadMoreBtn" class="btn btn-outline btn-full hidden" onclick="loadMoreItems()">顯示更多裝備 ▼</button>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 2: 倉庫地圖找箱 -->
+      <!-- ================================================================ -->
+      <section id="view-map" class="hidden">
+        <div class="search-box">
+          <input type="search" id="mMapSearch" class="m-input" placeholder="🧭 輸入物品名直接畫導航路線..." oninput="onMobileMapSearch()" />
+        </div>
+
+        <div class="map-wrap">
+          <svg viewBox="0 0 640 420" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="8" width="624" height="404" rx="14" fill="#f8faf9" stroke="#cbd5e1" stroke-width="2" />
+            <!-- 隔間牆 -->
+            <rect x="262" y="18" width="12" height="118" rx="3" fill="#475569" />
+            <text x="268" y="152" font-size="11" font-weight="700" fill="#475569" text-anchor="middle">隔間牆</text>
+
+            <!-- F櫃 (左側整排) -->
+            <g class="cab-shape" id="cab-F" onclick="selectMobileCab('F')">
+              <rect x="24" y="24" width="76" height="370" rx="10" fill="#d8f3dc" stroke="#2d6a4f" stroke-width="2.5" />
+              <text x="62" y="198" font-size="22" font-weight="900" fill="#1b4332" text-anchor="middle">F櫃</text>
+              <text x="62" y="222" font-size="12" font-weight="700" fill="#2d6a4f" text-anchor="middle" id="mcnt-F">--</text>
+            </g>
+
+            <!-- D櫃 (左上) -->
+            <g class="cab-shape" id="cab-D" onclick="selectMobileCab('D')">
+              <rect x="114" y="24" width="134" height="72" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2.5" />
+              <text x="181" y="56" font-size="20" font-weight="900" fill="#0c4a6e" text-anchor="middle">D櫃</text>
+              <text x="181" y="78" font-size="12" font-weight="700" fill="#0369a1" text-anchor="middle" id="mcnt-D">--</text>
+            </g>
+
+            <!-- B櫃 (L型) -->
+            <g class="cab-shape" id="cab-B" onclick="selectMobileCab('B')">
+              <path d="M 288 24 H 498 A 10 10 0 0 1 508 34 V 84 A 10 10 0 0 1 498 94 H 352 V 146 A 10 10 0 0 1 342 156 H 288 A 10 10 0 0 1 278 146 V 34 A 10 10 0 0 1 288 24 Z" fill="#fef3c7" stroke="#b45309" stroke-width="2.5" />
+              <text x="392" y="62" font-size="20" font-weight="900" fill="#78350f" text-anchor="middle">B櫃 (L型)</text>
+              <text x="392" y="82" font-size="12" font-weight="700" fill="#b45309" text-anchor="middle" id="mcnt-B">--</text>
+            </g>
+
+            <!-- C櫃 (右上) -->
+            <g class="cab-shape" id="cab-C" onclick="selectMobileCab('C')">
+              <rect x="536" y="24" width="78" height="170" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2.5" />
+              <text x="575" y="102" font-size="20" font-weight="900" fill="#4c1d95" text-anchor="middle">C櫃</text>
+              <text x="575" y="124" font-size="12" font-weight="700" fill="#6d28d9" text-anchor="middle" id="mcnt-C">--</text>
+            </g>
+
+            <!-- E櫃 (左下) -->
+            <g class="cab-shape" id="cab-E" onclick="selectMobileCab('E')">
+              <rect x="134" y="320" width="166" height="74" rx="10" fill="#fce7f3" stroke="#be185d" stroke-width="2.5" />
+              <text x="217" y="354" font-size="20" font-weight="900" fill="#831843" text-anchor="middle">E櫃</text>
+              <text x="217" y="376" font-size="12" font-weight="700" fill="#be185d" text-anchor="middle" id="mcnt-E">--</text>
+            </g>
+
+            <!-- A櫃 (右下) -->
+            <g class="cab-shape" id="cab-A" onclick="selectMobileCab('A')">
+              <rect x="348" y="320" width="218" height="74" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2.5" />
+              <text x="457" y="354" font-size="20" font-weight="900" fill="#14532d" text-anchor="middle">A櫃</text>
+              <text x="457" y="376" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" id="mcnt-A">--</text>
+            </g>
+
+            <!-- 右側單向出入口 -->
+            <rect x="598" y="218" width="32" height="84" rx="6" fill="#ea580c" />
+            <text x="614" y="256" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">出</text>
+            <text x="614" y="272" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">入</text>
+            <text x="614" y="288" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">口</text>
+
+            <!-- 尋物導航路徑 -->
+            <path id="mRoutePath" class="route-line" d="" />
+          </svg>
+          <div class="nav-hint" id="mNavHint">👆 點擊地圖任一櫃體，或於上方輸入器材名稱啟動尋物路線！</div>
+        </div>
+
+        <div id="mCabInspector"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 3: 營隊三位一體行動版 -->
+      <!-- ================================================================ -->
+      <section id="view-camp" class="hidden">
+        <div class="kpi-strip">
+          <div class="kpi-mini"><div class="v" id="mcKpiTotal">--</div><div class="l">細流活動</div></div>
+          <div class="kpi-mini"><div class="v danger" id="mcKpiShort">--</div><div class="l">庫存不足</div></div>
+          <div class="kpi-mini"><div class="v warn" id="mcKpiExt">--</div><div class="l">需外購項</div></div>
+        </div>
+
+        <div class="h-pills">
+          <button class="pill accent active" onclick="setCampRole('quartermaster', this)">📦 事務長備料</button>
+          <button class="pill accent" onclick="setCampRole('director', this)">👑 總召細流</button>
+          <button class="pill accent" onclick="setCampRole('instructor', this)">📖 教案請料</button>
+        </div>
+
+        <div class="h-pills" id="mCampDayPills"></div>
+
+        <div id="mCampList"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 4: 裝備籃整批領用 -->
+      <!-- ================================================================ -->
+      <section id="view-basket" class="hidden">
+        <div class="m-card">
+          <div style="font-weight:800; color:var(--primary); margin-bottom:8px;">🎒 活動裝備籃（與電腦版同步）</div>
+          <input type="text" id="mActivityName" class="m-input" style="margin-bottom:10px;" placeholder="輸入活動／營隊名稱（例：寒假童軍營）" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button class="btn btn-primary" onclick="executeMobileBatch('borrow')">🚀 整批借出</button>
+            <button class="btn btn-accent" onclick="executeMobileBatch('return')">📥 整批歸還</button>
+          </div>
+        </div>
+
+        <div id="mBasketList"></div>
+        <button id="mClearBasketBtn" class="btn btn-outline btn-full hidden" onclick="clearMobileBasket()">🗑️ 清空裝備籃</button>
+      </section>
+    </main>
+
+    <!-- 底部 App 導覽列 -->
+    <nav class="bottom-nav">
+      <button class="bnav-btn active" id="nav-inv" onclick="switchMobileView('inv', this)">
+        <span class="ico">📦</span><span>速查借還</span>
+      </button>
+      <button class="bnav-btn" id="nav-map" onclick="switchMobileView('map', this)">
+        <span class="ico">🗺️</span><span>地圖找箱</span>
+      </button>
+      <button class="bnav-btn" id="nav-camp" onclick="switchMobileView('camp', this)">
+        <span class="ico">🔺</span><span>營隊備料</span>
+      </button>
+      <button class="bnav-btn" id="nav-basket" onclick="switchMobileView('basket', this)">
+        <span class="ico">🎒</span><span>裝備籃</span>
+        <span class="bnav-badge hidden" id="mBasketBadge">0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 底部滑出式 API 連線設定視窗 -->
+  <div class="modal-backdrop" id="apiModal" onclick="if(event.target===this) closeApiModal()">
+    <div class="sheet-modal">
+      <h3>⚙️ 共用後端 API 連線設定</h3>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+        貼上部署好的 Apps Script Web App 網址（僅保存於本機手機瀏覽器），即可開啟即時寫入試算表。
+      </p>
+      <input type="url" id="apiUrlInput" class="m-input" style="margin-bottom:12px;" placeholder="貼上 Web App 網址..." />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-outline" onclick="clearApiUrl()">切回檢視模式</button>
+        <button class="btn btn-primary" onclick="saveApiUrl()">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SHEET_ID = "1narSASC-lVSBgzPSDh_T18MuwizGU7UtDv_GOXfzT4M";
+    const DEFAULT_CAMP_SHEET_ID = "1_WPmBPCoxa1bcEbYRfiKNii_L_FbJ8kcskV8VWfPQlk";
+    const STORAGE_KEY_API = "scout_warehouse_api_url";
+    const STORAGE_KEY_BASKET = "scout_warehouse_basket";
+    const STORAGE_KEY_CAMP_SHEET = "scout_camp_sheet_id";
+    const STORAGE_KEY_CAMP_READY = "scout_camp_ext_ready";
+    const STORAGE_KEY_USER = "scout_mobile_user";
+
+    let allItems = [];
+    let campRows = [];
+    let basket = JSON.parse(localStorage.getItem(STORAGE_KEY_BASKET) || "[]");
+    let campReadyMap = JSON.parse(localStorage.getItem(STORAGE_KEY_CAMP_READY) || "{}");
+    let currentZone = "ALL";
+    let expressBox = "";
+    let displayLimit = 40;
+    let campRole = "quartermaster";
+    let campDay = "ALL";
+    let campLoaded = false;
+
+    const ROUTE_PATHS = {
+      A: "M 598 260 L 457 260 L 457 320",
+      B: "M 598 260 L 420 260 L 420 156 L 392 94",
+      C: "M 598 260 L 575 260 L 575 194",
+      D: "M 598 260 L 210 260 L 210 155 L 181 96",
+      E: "M 598 260 L 217 260 L 217 320",
+      F: "M 598 260 L 116 260 L 100 220"
+    };
+
+    // URL 參數處理 (?api=... 與 ?box=A1-2)
+    (function initQuery() {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get("api")) localStorage.setItem(STORAGE_KEY_API, p.get("api").trim());
+      if (p.get("box")) expressBox = p.get("box").trim().toUpperCase();
+      if (p.get("api")) {
+        const clean = window.location.pathname + (expressBox ? `?box=${encodeURIComponent(expressBox)}` : "");
+        window.history.replaceState({}, document.title, clean);
+      }
+      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
+      if (savedUser) document.getElementById("mUserName").value = savedUser;
+    })();
+
+    function saveMobileUser() {
+      localStorage.setItem(STORAGE_KEY_USER, document.getElementById("mUserName").value.trim());
+    }
+    function getMobileUser() {
+      return document.getElementById("mUserName").value.trim() || "行動版夥伴";
+    }
+    function getApiUrl() { return localStorage.getItem(STORAGE_KEY_API) || ""; }
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2800);
+    }
+
+    function updateConnBadge() {
+      const dot = document.getElementById("connDot");
+      const txt = document.getElementById("connText");
+      if (getApiUrl()) {
+        dot.classList.remove("warn");
+        txt.textContent = "已連線後端 (可寫入)";
+      } else {
+        dot.classList.add("warn");
+        txt.textContent = "即時檢視模式";
+      }
+    }
+
+    function openApiModal() {
+      document.getElementById("apiUrlInput").value = getApiUrl();
+      document.getElementById("apiModal").classList.add("show");
+    }
+    function closeApiModal() { document.getElementById("apiModal").classList.remove("show"); }
+    function saveApiUrl() {
+      const v = document.getElementById("apiUrlInput").value.trim();
+      if (v) localStorage.setItem(STORAGE_KEY_API, v);
+      closeApiModal();
+      updateConnBadge();
+      showToast("✅ 已儲存後端連線設定！");
+      refreshAllData();
+    }
+    function clearApiUrl() {
+      localStorage.removeItem(STORAGE_KEY_API);
+      document.getElementById("apiUrlInput").value = "";
+      closeApiModal();
+      updateConnBadge();
+      showToast("ℹ️ 已切回即時檢視模式");
+    }
+
+    function switchMobileView(name, btn) {
+      document.querySelectorAll(".bnav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      ["inv", "map", "camp", "basket"].forEach(id => {
+        document.getElementById("view-" + id).classList.toggle("hidden", id !== name);
+      });
+      if (name === "camp" && !campLoaded) loadCampData();
+      if (name === "basket") renderMobileBasket();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function clearExpressBox() {
+      expressBox = "";
+      document.getElementById("expressBoxBar").classList.add("hidden");
+      renderMobileItems();
+    }
+
+    // ------------------------------------------------------------------
+    // 載入倉庫庫存
+    // ------------------------------------------------------------------
+    async function refreshAllData() {
+      updateConnBadge();
+      updateBasketBadge();
+      const api = getApiUrl();
+      if (api) {
+        try {
+          const r = await fetch(`${api}?action=inventory`, { redirect: "follow" });
+          const j = await r.json();
+          if (j.success && Array.isArray(j.items)) {
+            allItems = j.items;
+            afterLoaded();
+            return;
+          }
+        } catch (e) {}
+      }
+      try {
+        const r = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`);
+        const t = await r.text();
+        const j = JSON.parse(t.substring(t.indexOf("{"), t.lastIndexOf("}") + 1));
+        const parsed = [];
+        (j.table.rows || []).forEach((row, idx) => {
+          const c = row.c || [];
+          const val = i => (c[i] && c[i].v !== null && c[i].v !== undefined) ? String(c[i].v).trim() : "";
+          const loc = val(1), name = val(2);
+          if (!loc && !name) return;
+          if ((loc === "編號" && name === "名稱") || (name === "名稱" && val(3) === "數量")) return;
+          const total = parseFloat(val(3)) || 0;
+          const unit = val(4) || "個";
+          const lent = parseFloat(val(5)) || 0;
+          const rawA = val(6);
+          const avail = (rawA === "" || rawA.toLowerCase() === "false" || rawA.toLowerCase() === "true")
+            ? Math.max(0, total - lent)
+            : (isNaN(parseFloat(rawA)) ? Math.max(0, total - lent) : parseFloat(rawA));
+          const st = val(7);
+          const isOut = st.includes("借完") || st.includes("已全數借出") || (total > 0 && avail <= 0);
+          parsed.push({
+            rowIdx: idx + 2, location: loc, name, total, unit, lent, available: avail,
+            status: st || (isOut ? "🔴 已借完" : "🟢 正常"), isOut
+          });
+        });
+        allItems = parsed;
+        afterLoaded();
+      } catch (e) {
+        showToast("⚠️ 無法載入庫存資料，請檢查網路");
+      }
+    }
+
+    function afterLoaded() {
+      if (expressBox) {
+        document.getElementById("expressBoxCode").textContent = expressBox;
+        document.getElementById("expressBoxBar").classList.remove("hidden");
+      }
+      renderMobileKpis();
+      renderMobileItems();
+      renderMobileMapCounts();
+      if (campLoaded) renderMobileCamp();
+    }
+
+    function renderMobileKpis() {
+      const total = allItems.length;
+      const out = allItems.filter(x => x.isOut).length;
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiAvail").textContent = total - out;
+      document.getElementById("kpiOut").textContent = out;
+    }
+
+    function setZone(z, btn) {
+      currentZone = z;
+      displayLimit = 40;
+      document.querySelectorAll("#zonePills .pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderMobileItems();
+    }
+
+    function loadMoreItems() {
+      displayLimit += 40;
+      renderMobileItems();
+    }
+
+    function renderMobileItems() {
+      const q = document.getElementById("mSearchInput").value.trim().toUpperCase();
+      const list = allItems.filter(it => {
+        if (expressBox && it.location.toUpperCase() !== expressBox) return false;
+        if (currentZone === "OUT" && !it.isOut) return false;
+        if (["A","B","C","D","E","F"].includes(currentZone) && !it.location.toUpperCase().startsWith(currentZone)) return false;
+        if (q) return it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q);
+        return true;
+      });
+
+      const el = document.getElementById("mItemsList");
+      const moreBtn = document.getElementById("mLoadMoreBtn");
+      if (list.length === 0) {
+        el.innerHTML = `<div class="m-card" style="text-align:center; color:var(--muted);">🔍 找不到符合的器材</div>`;
+        moreBtn.classList.add("hidden");
+        return;
+      }
+
+      const slice = list.slice(0, displayLimit);
+      moreBtn.classList.toggle("hidden", list.length <= displayLimit);
+      el.innerHTML = slice.map(it => {
+        const pct = it.total > 0 ? Math.min(100, Math.round((it.available / it.total) * 100)) : 0;
+        const sk = encodeURIComponent(`${it.location}_${it.name}`);
+        return `
+          <div class="m-card">
+            <div class="m-card-top">
+              <span class="loc-tag" onclick="jumpToMap('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">📍 ${escapeHtml(it.location || "未編號")}</span>
+              <span class="st-tag ${it.isOut ? "out" : ""}">${escapeHtml(it.status)}</span>
+            </div>
+            <div class="m-item-name">${escapeHtml(it.name)}</div>
+            <div class="m-stock-meta">
+              <span>可用 <strong>${it.available}</strong> ${escapeHtml(it.unit)}</span>
+              <span>總量 ${it.total}（借出 ${it.lent}）</span>
+            </div>
+            <div class="prog-bg"><div class="prog-fill ${it.isOut ? "out" : ""}" style="width:${pct}%"></div></div>
+            <div class="m-actions">
+              <button class="btn btn-primary" ${it.isOut ? "disabled style='opacity:.45'" : ""} onclick="quickTx('borrow','${sk}')">📤 借 1</button>
+              <button class="btn btn-outline" onclick="quickTx('return','${sk}')">📥 還 1</button>
+              <button class="btn btn-accent" onclick="addToMobileBasket('${sk}',1)">🎒 裝籃</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function quickTx(action, encodedKey) {
+      const dec = decodeURIComponent(encodedKey);
+      const idx = dec.indexOf("_");
+      const loc = dec.substring(0, idx), name = dec.substring(idx + 1);
+      const item = allItems.find(it => it.location === loc && it.name === name);
+      if (!item) return;
+
+      const api = getApiUrl();
+      if (api) {
+        showToast("⏳ 同步寫入試算表中...");
+        try {
+          const r = await fetch(api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ source: "MOBILE_APP", action, keyword: `${loc} ${name}`, qty: 1, user: getMobileUser() }),
+            redirect: "follow"
+          });
+          const j = await r.json();
+          showToast(j.message || "操作完成！");
+          await refreshAllData();
+          return;
+        } catch (e) {
+          showToast("❌ 後端連線失敗");
+          return;
+        }
+      }
+
+      if (action === "borrow") {
+        if (item.available <= 0) { showToast("⚠️ 已無可用庫存"); return; }
+        item.available -= 1; item.lent += 1;
+      } else {
+        item.available = Math.min(item.total, item.available + 1);
+        item.lent = Math.max(0, item.lent - 1);
+      }
+      item.isOut = item.total > 0 && item.available <= 0;
+      item.status = item.isOut ? "🔴 已借完" : "🟢 正常";
+      renderMobileKpis();
+      renderMobileItems();
+      showToast(`✨ [預覽] 已${action === "borrow" ? "借出" : "歸還"}「${name}」1 ${item.unit}`);
+    }
+
+    // ------------------------------------------------------------------
+    // 地圖找箱
+    // ------------------------------------------------------------------
+    function renderMobileMapCounts() {
+      ["A","B","C","D","E","F"].forEach(c => {
+        const cnt = allItems.filter(it => it.location.toUpperCase().startsWith(c)).length;
+        const el = document.getElementById("mcnt-" + c);
+        if (el) el.textContent = `${cnt} 項`;
+      });
+    }
+
+    function jumpToMap(loc, name) {
+      switchMobileView("map", document.getElementById("nav-map"));
+      const cab = (loc || "").charAt(0).toUpperCase();
+      if (!["A","B","C","D","E","F"].includes(cab)) return;
+      selectMobileCab(cab, loc);
+      document.getElementById("mNavHint").innerHTML = `🧭 導航至「<strong>${escapeHtml(name)}</strong>」➔ 沿橘色虛線前往 <strong>${escapeHtml(loc)}</strong>！`;
+    }
+
+    function onMobileMapSearch() {
+      const q = document.getElementById("mMapSearch").value.trim().toUpperCase();
+      if (!q) {
+        document.getElementById("mRoutePath").setAttribute("d", "");
+        return;
+      }
+      const hit = allItems.find(it => it.name.toUpperCase().includes(q) || it.location.toUpperCase().includes(q));
+      if (hit) jumpToMap(hit.location, hit.name);
+    }
+
+    function selectMobileCab(cab, highlightBox = "") {
+      ["A","B","C","D","E","F"].forEach(c => {
+        const g = document.getElementById("cab-" + c);
+        if (g) g.querySelector("rect,path").classList.toggle("cab-selected", c === cab);
+      });
+      document.getElementById("mRoutePath").setAttribute("d", ROUTE_PATHS[cab] || "");
+      document.getElementById("mNavHint").innerHTML = `📍 已選定 <strong>${cab} 櫃</strong>，點擊下方箱號查看內部器材：`;
+
+      const cabItems = allItems.filter(it => it.location.toUpperCase().startsWith(cab));
+      const boxMap = {};
+      cabItems.forEach(it => {
+        const b = it.location.toUpperCase();
+        if (!boxMap[b]) boxMap[b] = [];
+        boxMap[b].push(it);
+      });
+      const boxes = Object.keys(boxMap).sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+      const activeBox = highlightBox && boxMap[highlightBox] ? highlightBox : (boxes[0] || "");
+
+      const boxChips = boxes.map(b => `<span class="box-chip ${b === activeBox ? "active" : ""}" onclick="selectMobileCab('${cab}','${escapeHtml(b)}')">${escapeHtml(b)} (${boxMap[b].length})</span>`).join("");
+      const itemsHtml = activeBox ? boxMap[activeBox].map(it => {
+        const sk = encodeURIComponent(`${it.location}_${it.name}`);
+        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
+          <div><strong>${escapeHtml(it.name)}</strong><div style="font-size:0.75rem; color:var(--muted);">剩 ${it.available}/${it.total} ${escapeHtml(it.unit)}</div></div>
+          <div style="display:flex; gap:5px;">
+            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.76rem;" onclick="quickTx('borrow','${sk}')">借1</button>
+            <button class="btn btn-accent" style="padding:6px 10px; font-size:0.76rem;" onclick="addToMobileBasket('${sk}',1)">裝籃</button>
+          </div>
+        </div>`;
+      }).join("") : "";
+
+      document.getElementById("mCabInspector").innerHTML = `
+        <div class="m-card">
+          <div style="font-weight:800; color:var(--primary); margin-bottom:8px;">📦 ${cab} 櫃箱號清單（共 ${cabItems.length} 項）</div>
+          <div style="margin-bottom:10px;">${boxChips}</div>
+          ${activeBox ? `<div style="font-size:0.84rem; font-weight:800; color:var(--accent); margin-bottom:4px;">📌 ${escapeHtml(activeBox)} 箱內物品：</div>${itemsHtml}` : ""}
+        </div>`;
+    }
+
+    // ------------------------------------------------------------------
+    // 營隊三位一體行動版
+    // ------------------------------------------------------------------
+    async function loadCampData() {
+      const campId = localStorage.getItem(STORAGE_KEY_CAMP_SHEET) || DEFAULT_CAMP_SHEET_ID;
+      try {
+        const r = await fetch(`https://docs.google.com/spreadsheets/d/${campId}/gviz/tq?tqx=out:json&headers=0`);
+        const t = await r.text();
+        const j = JSON.parse(t.substring(t.indexOf("{"), t.lastIndexOf("}") + 1));
+        let curDay = "未分類";
+        const parsed = [];
+        (j.table.rows || []).slice(1).forEach((row, i) => {
+          const c = row.c || [];
+          const val = idx => (c[idx] && (c[idx].f || c[idx].v) !== null && (c[idx].f || c[idx].v) !== undefined) ? String(c[idx].f || c[idx].v).trim() : "";
+          const col0 = val(0), act = val(1), owner = val(2), desc = val(3), prog = val(4), mat = val(5), loc = val(6);
+          if (!col0 && !act && !owner && !mat) return;
+          if (col0 && !act && !mat && /^\d{1,2}\/\d{1,2}/.test(col0)) { curDay = col0; return; }
+          parsed.push({ rowIdx: i + 2, day: curDay, time: col0, activity: act || "(未命名)", owner, desc, progress: prog, materials: mat, location: loc });
+        });
+        campRows = parsed;
+        campLoaded = true;
+        buildCampDayPills();
+        renderMobileCamp();
+      } catch (e) {
+        showToast("⚠️ 無法載入營隊細流");
+      }
+    }
+
+    function buildCampDayPills() {
+      const days = ["ALL", ...new Set(campRows.map(r => r.day))];
+      document.getElementById("mCampDayPills").innerHTML = days.map(d =>
+        `<button class="pill ${d === campDay ? "active" : ""}" onclick="setCampDay('${escapeHtml(d)}', this)">${d === "ALL" ? "全部日期" : escapeHtml(d)}</button>`
+      ).join("");
+    }
+
+    function setCampDay(d, btn) {
+      campDay = d;
+      document.querySelectorAll("#mCampDayPills .pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderMobileCamp();
+    }
+
+    function setCampRole(role, btn) {
+      campRole = role;
+      btn.parentElement.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderMobileCamp();
+    }
+
+    function parseMaterials(str) {
+      if (!str || str === "無") return [];
+      return str.split(/[、,，\n／\/]+/).map(s => s.trim()).filter(Boolean).map(tok => {
+        let name = tok, qty = 1;
+        const m = tok.match(/^(.+?)\s*[*xX×]\s*(\d+)/);
+        if (m) { name = m[1].trim(); qty = parseInt(m[2], 10) || 1; }
+        const clean = name.replace(/[（(].*?[）)]/g, "").trim();
+        const wh = clean.length >= 2 ? allItems.find(it => it.name.includes(clean) || (it.name.length >= 2 && clean.includes(it.name))) : null;
+        return { raw: tok, name, qty, wh };
+      });
+    }
+
+    function renderMobileCamp() {
+      const rows = campRows.filter(r => campDay === "ALL" || r.day === campDay);
+      let shortCnt = 0, extCnt = 0;
+      const aggMap = {}, extList = [];
+
+      rows.forEach(r => {
+        parseMaterials(r.materials).forEach(m => {
+          if (m.wh) {
+            const k = `${m.wh.location}_${m.wh.name}`;
+            if (!aggMap[k]) aggMap[k] = { item: m.wh, demand: 0, acts: [] };
+            aggMap[k].demand += m.qty;
+            if (!aggMap[k].acts.includes(r.activity)) aggMap[k].acts.push(r.activity);
+            if (m.qty > m.wh.available) shortCnt++;
+          } else {
+            extCnt++;
+            extList.push({ key: `${r.rowIdx}_${m.name}`, day: r.day, act: r.activity, name: m.name, qty: m.qty });
+          }
+        });
+      });
+
+      document.getElementById("mcKpiTotal").textContent = rows.length;
+      document.getElementById("mcKpiShort").textContent = shortCnt;
+      document.getElementById("mcKpiExt").textContent = extCnt;
+
+      const box = document.getElementById("mCampList");
+      if (campRole === "quartermaster") {
+        const matched = Object.values(aggMap);
+        box.innerHTML = `
+          <div style="font-size:0.84rem; font-weight:800; color:var(--primary); margin-bottom:8px;">🏢 倉庫對應器材（${matched.length} 項）</div>
+          ${matched.map(e => {
+            const isShort = e.demand > e.item.available;
+            const sk = encodeURIComponent(`${e.item.location}_${e.item.name}`);
+            return `<div class="camp-card" style="border-left-color:${isShort ? "var(--danger)" : "var(--primary)"};">
+              <div class="camp-meta">
+                <span class="loc-tag" onclick="jumpToMap('${escapeHtml(e.item.location)}','${escapeHtml(e.item.name)}')">📍 ${escapeHtml(e.item.location)}</span>
+                <span style="font-weight:800; color:${isShort ? "var(--danger)" : "#047857"};">${isShort ? "🔴 庫存不足" : "🟢 庫存足夠"}</span>
+              </div>
+              <div class="camp-title">${escapeHtml(e.item.name)}</div>
+              <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">需求 <strong>${e.demand}</strong> / 倉庫現存 <strong>${e.item.available}</strong> ${escapeHtml(e.item.unit)}｜用於：${escapeHtml(e.acts.slice(0,2).join("、"))}</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
+                <button class="btn btn-info" onclick="jumpToMap('${escapeHtml(e.item.location)}','${escapeHtml(e.item.name)}')">🗺️ 地圖導航</button>
+                <button class="btn btn-accent" onclick="addToMobileBasket('${sk}',${e.demand})">🎒 裝籃 ×${e.demand}</button>
+              </div>
+            </div>`;
+          }).join("")}
+          <div style="font-size:0.84rem; font-weight:800; color:var(--accent); margin:12px 0 8px;">🛒 需外購／自備清單（${extList.length} 項）</div>
+          ${extList.map(ex => {
+            const done = !!campReadyMap[ex.key];
+            return `<div class="m-card" style="display:flex; align-items:center; gap:10px; padding:10px 12px; opacity:${done ? 0.55 : 1};" onclick="toggleCampReady('${escapeHtml(ex.key)}')">
+              <input type="checkbox" ${done ? "checked" : ""} style="width:18px; height:18px;" />
+              <div style="flex:1;">
+                <div style="font-weight:800; ${done ? "text-decoration:line-through;" : ""}">${escapeHtml(ex.name)} ×${ex.qty}</div>
+                <div style="font-size:0.74rem; color:var(--muted);">${escapeHtml(ex.day)}｜${escapeHtml(ex.act)}</div>
+              </div>
+            </div>`;
+          }).join("")}`;
+      } else {
+        const filtered = campRole === "instructor" ? rows.filter(r => r.owner || r.materials) : rows;
+        box.innerHTML = filtered.map(r => {
+          const mats = parseMaterials(r.materials).map(m => {
+            const cls = !m.wh ? "mat-ext" : (m.qty > m.wh.available ? "mat-short" : "mat-ok");
+            return `<span class="mat-badge ${cls}">${m.wh ? `[${escapeHtml(m.wh.location)}] ` : "🛒 "}${escapeHtml(m.name)} ×${m.qty}</span>`;
+          }).join("");
+          return `<div class="camp-card">
+            <div class="camp-meta"><span>📅 ${escapeHtml(r.day)} ${escapeHtml(r.time)}</span><span>👤 ${escapeHtml(r.owner || "全體")}</span></div>
+            <div class="camp-title">${escapeHtml(r.activity)}</div>
+            ${r.desc ? `<div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">${escapeHtml(r.desc)}</div>` : ""}
+            <div>${mats || `<span style="font-size:0.76rem; color:var(--muted);">無特別請料</span>`}</div>
+          </div>`;
+        }).join("");
+      }
+    }
+
+    function toggleCampReady(key) {
+      campReadyMap[key] = !campReadyMap[key];
+      localStorage.setItem(STORAGE_KEY_CAMP_READY, JSON.stringify(campReadyMap));
+      renderMobileCamp();
+    }
+
+    // ------------------------------------------------------------------
+    // 行動版裝備籃
+    // ------------------------------------------------------------------
+    function updateBasketBadge() {
+      const cnt = basket.reduce((s, b) => s + (b.qty || 1), 0);
+      const el = document.getElementById("mBasketBadge");
+      el.textContent = cnt;
+      el.classList.toggle("hidden", cnt === 0);
+      localStorage.setItem(STORAGE_KEY_BASKET, JSON.stringify(basket));
+    }
+
+    function addToMobileBasket(encodedKey, qty = 1) {
+      const dec = decodeURIComponent(encodedKey);
+      const idx = dec.indexOf("_");
+      const loc = dec.substring(0, idx), name = dec.substring(idx + 1);
+      const it = allItems.find(x => x.location === loc && x.name === name);
+      if (!it) return;
+      const ex = basket.find(b => b.location === loc && b.name === name);
+      if (ex) ex.qty += qty;
+      else basket.push({ key: `${loc} ${name}`, location: loc, name, qty, unit: it.unit });
+      updateBasketBadge();
+      showToast(`🎒 已加入「[${loc}] ${name}」×${qty}`);
+    }
+
+    function renderMobileBasket() {
+      const box = document.getElementById("mBasketList");
+      const clr = document.getElementById("mClearBasketBtn");
+      if (basket.length === 0) {
+        box.innerHTML = `<div class="m-card" style="text-align:center; color:var(--muted);">🎒 裝備籃目前是空的</div>`;
+        clr.classList.add("hidden");
+        return;
+      }
+      clr.classList.remove("hidden");
+      box.innerHTML = basket.map((b, i) => `
+        <div class="m-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <span class="loc-tag">${escapeHtml(b.location)}</span>
+            <div style="font-weight:800; margin-top:4px;">${escapeHtml(b.name)}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button class="btn btn-outline" style="padding:6px 10px;" onclick="chgBasketQty(${i},-1)">−</button>
+            <strong style="min-width:24px; text-align:center;">${b.qty}</strong>
+            <button class="btn btn-outline" style="padding:6px 10px;" onclick="chgBasketQty(${i},1)">＋</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function chgBasketQty(i, delta) {
+      basket[i].qty += delta;
+      if (basket[i].qty <= 0) basket.splice(i, 1);
+      updateBasketBadge();
+      renderMobileBasket();
+    }
+
+    function clearMobileBasket() {
+      basket = [];
+      updateBasketBadge();
+      renderMobileBasket();
+    }
+
+    async function executeMobileBatch(action) {
+      if (basket.length === 0) { showToast("⚠️ 裝備籃是空的"); return; }
+      const activity = document.getElementById("mActivityName").value.trim() || "行動版活動領用";
+      const api = getApiUrl();
+      if (api) {
+        showToast("⏳ 整批寫入試算表中...");
+        try {
+          const r = await fetch(api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              source: "MOBILE_APP",
+              action: action === "borrow" ? "batch_borrow" : "batch_return",
+              user: getMobileUser(),
+              activity,
+              items: basket.map(b => ({ keyword: b.key, qty: b.qty }))
+            }),
+            redirect: "follow"
+          });
+          const j = await r.json();
+          showToast(j.message || "整批完成！");
+          if (j.success) { clearMobileBasket(); await refreshAllData(); }
+          return;
+        } catch (e) { showToast("❌ 連線失敗"); return; }
+      }
+      basket.forEach(b => {
+        const t = allItems.find(x => x.location === b.location && x.name === b.name);
+        if (!t) return;
+        if (action === "borrow" && t.available >= b.qty) { t.available -= b.qty; t.lent += b.qty; }
+        else if (action === "return") { t.available = Math.min(t.total, t.available + b.qty); t.lent = Math.max(0, t.lent - b.qty); }
+        t.isOut = t.total > 0 && t.available <= 0;
+        t.status = t.isOut ? "🔴 已借完" : "🟢 正常";
+      });
+      clearMobileBasket();
+      renderMobileKpis();
+      renderMobileItems();
+      showToast(`✨ [預覽] 已完成整批${action === "borrow" ? "借出" : "歸還"}！`);
+    }
+
+    refreshAllData();
+  </script>
+</body>
+</html>
