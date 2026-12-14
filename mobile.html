@@ -892,8 +892,9 @@
         return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
           <div><strong>${escapeHtml(it.name)}</strong><div style="font-size:0.75rem; color:var(--muted);">剩 ${it.available}/${it.total} ${escapeHtml(it.unit)}</div></div>
           <div style="display:flex; gap:5px;">
-            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.76rem;" onclick="quickTx('borrow','${sk}')">借1</button>
-            <button class="btn btn-accent" style="padding:6px 10px; font-size:0.76rem;" onclick="addToMobileBasket('${sk}',1)">裝籃</button>
+            <button class="btn btn-primary" style="padding:6px 8px; font-size:0.74rem;" onclick="quickTx('borrow','${sk}')">借1</button>
+            <button class="btn btn-accent" style="padding:6px 8px; font-size:0.74rem;" onclick="addToMobileBasket('${sk}',1)">裝籃</button>
+            <button class="btn btn-danger" style="padding:6px 8px; font-size:0.74rem;" onclick="openMobileReport('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🚨 報</button>
           </div>
         </div>`;
       }).join("") : "";

@@ -1237,6 +1237,7 @@
               <button class="btn btn-sm btn-primary" ${it.available <= 0 ? "disabled" : ""} onclick="doTransaction('${safeKey}','borrow')">📤 借1</button>
               <button class="btn btn-sm btn-outline" onclick="doTransaction('${safeKey}','return')">📥 還1</button>
               <button class="btn btn-sm btn-accent" onclick="addToBasket('${safeKey}')">🎒 裝籃</button>
+              <button class="btn btn-sm btn-danger" title="找不到或異常回報" onclick="openReportModal('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🚨 回報</button>
             </div>
           </div>
         `;
