@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📖 童軍庫房 30 秒防呆使用指南（國高中生版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1b4332;
+      --accent: #d97706;
+      --danger: #dc2626;
+      --bg: #f4f7f5;
+      --text: #111827;
+      --muted: #4b5563;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 14px 48px;
+    }
+    .sheet {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      border: 1px solid #e5e7eb;
+    }
+    .top-bar {
+      background: linear-gradient(135deg, #1b4332, #2d6a4f);
+      color: #fff;
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .top-bar h1 { font-size: 1.5rem; font-weight: 900; margin-bottom: 4px; }
+    .top-bar p { font-size: 0.9rem; opacity: 0.9; }
+    .qr-box {
+      background: #fff;
+      color: #111827;
+      padding: 10px;
+      border-radius: 12px;
+      text-align: center;
+      min-width: 124px;
+    }
+    .qr-box small { display: block; font-size: 0.72rem; font-weight: 800; color: var(--primary); margin-top: 4px; }
+
+    .body { padding: 22px 24px; }
+    .tldr {
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #78350f;
+      line-height: 1.6;
+    }
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .step-card {
+      border: 2px solid #e5e7eb;
+      border-radius: 16px;
+      padding: 16px;
+      background: #fafafa;
+    }
+    .step-card.s1 { border-top: 6px solid #2563eb; }
+    .step-card.s2 { border-top: 6px solid #16a34a; }
+    .step-card.s3 { border-top: 6px solid #dc2626; }
+    .step-num {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .s1 .step-num { background: #2563eb; }
+    .s2 .step-num { background: #16a34a; }
+    .s3 .step-num { background: #dc2626; }
+    .step-card h2 { font-size: 1.1rem; font-weight: 900; margin-bottom: 8px; }
+    .step-card p { font-size: 0.88rem; color: var(--muted); line-height: 1.6; }
+    .step-card strong { color: #111827; }
+
+    .rule-box {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+    .rule-box h3 { color: #991b1b; font-size: 1rem; margin-bottom: 8px; }
+    .rule-box ul { padding-left: 20px; font-size: 0.88rem; color: #7f1d1d; line-height: 1.75; font-weight: 600; }
+
+    .extra-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .mini-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+    .mini-box.camp { background: #fffbeb; border-color: #fde68a; }
+    .mini-box h4 { font-size: 0.94rem; margin-bottom: 4px; color: #111827; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding-top: 6px;
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 11px 18px; font-size: 0.9rem; font-weight: 800;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-outline { background: #fff; color: #374151; border: 1.5px solid #d1d5db; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; border: none; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <header class="top-bar">
+      <div>
+        <h1>🏕️ 童軍庫房 30 秒懶人使用指南</h1>
+        <p>懶得看長文沒關係，掃右邊 QR Code，照下面 3 步按就好！</p>
+      </div>
+      <div class="qr-box">
+        <div id="guideQr" style="line-height:0;"></div>
+        <small>📱 手機掃這開行動版</small>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="tldr">
+        ⚡ 一句話重點：進倉庫「先輸入你的名字」➔ 拿東西按【📤 借 1】➔ 還東西按【📥 還 1】➔ 找不到按【🚨 報】。就這樣，沒了！
+      </div>
+
+      <div class="step-grid">
+        <div class="step-card s1">
+          <span class="step-num">STEP 1｜找不到東西？</span>
+          <h2>🗺️ 用地圖找箱子</h2>
+          <p>
+            不要再站在門口問學長「虎頭鉗在哪」了！<br>
+            點下方 <strong>「🗺️ 地圖找箱」</strong>，打物品名稱，橘色虛線會直接畫給你看要去哪一櫃、哪一箱。
+          </p>
+        </div>
+
+        <div class="step-card s2">
+          <span class="step-num">STEP 2｜拿了就要按！</span>
+          <h2>📤 借 1 ／ 📥 還 1</h2>
+          <p>
+            上面 <strong>「👤 我是：」</strong> 打上你的名字（打一次手機會記住）。<br>
+            從箱子拿走按 <strong>「📤 借 1」</strong>，放回原位按 <strong>「📥 還 1」</strong>。出隊拿很多就按 <strong>「🎒 籃」</strong> 一起借。
+          </p>
+        </div>
+
+        <div class="step-card s3">
+          <span class="step-num">STEP 3｜翻箱子空的？</span>
+          <h2>🚨 直接按紅色回報</h2>
+          <p>
+            系統寫有貨，但你翻完箱子<strong>根本找不到、數量不對、或東西壞了</strong>？<br>
+            按旁邊紅色 <strong>「🚨 報」</strong> ➔ 選原因 ➔ 送出！器材組會立刻收到。
+          </p>
+        </div>
+      </div>
+
+      <div class="rule-box">
+        <h3>⚠️ 拜託不要做的 3 件事（真的很簡單）</h3>
+        <ul>
+          <li>不要拿了東西沒按「借 1」就跑 —— 下次出隊少裝備是你自己沒得用。</li>
+          <li>不要發現箱子是空的或東西壞掉，就默默蓋回去裝沒事 —— 按一下「🚨 報」只要 3 秒！</li>
+          <li>不要亂塞別的箱子 —— 箱子上面都有貼編號（例如 <code>A1-2</code>），從哪裡拿就放回哪裡。</li>
+        </ul>
+      </div>
+
+      <div class="extra-row">
+        <div class="mini-box">
+          <h4>💬 懶得開網頁？直接用 LINE Bot</h4>
+          在團部 LINE 機器人打 <strong><code>查 虎頭鉗</code></strong> 就會跳卡片，卡片下面直接按「借出 1 / 歸還 1」，打 <strong><code>我的借用</code></strong> 就能看你還有什麼沒還。
+        </div>
+        <div class="mini-box camp">
+          <h4>🏕️ 營隊幹部（總召／聯隊長／事務長）</h4>
+          開電腦版點橘色 <strong>「營隊時間」</strong>，細流、教案請料、備料總表全部同步，不用再傳三個對不起來的 Excel 檔！
+        </div>
+      </div>
+
+      <div class="actions no-print">
+        <a href="mobile.html" class="btn btn-primary">📱 立刻打開手機行動版</a>
+        <a href="index.html" class="btn btn-outline">🏠 回雙場域首頁</a>
+        <button class="btn btn-accent" onclick="window.print()">🖨️ 列印成 A4 貼在倉庫門上</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (typeof qrcode === "function") {
+      const url = new URL("mobile.html", window.location.href).href;
+      const qr = qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      document.getElementById("guideQr").innerHTML = qr.createImgTag(3, 4);
+    }
+  </script>
+</body>
+</html>
