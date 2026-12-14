@@ -604,13 +604,22 @@
           <div class="kpi-val warn" id="healthAuditCount">--</div>
           <div class="kpi-sub">空白、? 或 N 之項目</div>
         </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🚨 待處理異常回報</div>
+          <div class="kpi-val danger" id="healthReportCount">0</div>
+          <div class="kpi-sub">夥伴回報找不到／損壞</div>
+        </div>
       </div>
 
       <div class="panel">
-        <div class="zone-pills" style="margin-bottom:14px;">
-          <button class="pill active" onclick="renderHealthTab('repair', this)">🔧 損壞與待修清單</button>
-          <button class="pill" onclick="renderHealthTab('expiry', this)">⏰ 食材效期監控</button>
-          <button class="pill" onclick="renderHealthTab('audit', this)">📋 數量待盤點補登</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div class="zone-pills" style="margin-bottom:0;">
+            <button class="pill active" id="healthPillReports" onclick="renderHealthTab('reports', this)">🚨 找不到／異常回報</button>
+            <button class="pill" onclick="renderHealthTab('repair', this)">🔧 損壞與待修清單</button>
+            <button class="pill" onclick="renderHealthTab('expiry', this)">⏰ 食材效期監控</button>
+            <button class="pill" onclick="renderHealthTab('audit', this)">📋 數量待盤點補登</button>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="openReportModal('', '')">➕ 手動提交異常回報</button>
         </div>
         <div id="healthContent"></div>
       </div>
@@ -751,6 +760,41 @@
     <!-- =================================================================== -->
   </main>
 
+  <!-- 找不到／異常回報視窗 -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal" style="max-width:500px;">
+      <h3>🚨 庫房找不到／異常回報</h3>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
+        站在箱子前找不到東西、數量不符或發現損壞？馬上回報給器材組追蹤處理！
+      </p>
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+        <div class="form-group"><label>櫃位編號</label><input type="text" id="rptLoc" placeholder="例如：A1-2" /></div>
+        <div class="form-group"><label>器材名稱</label><input type="text" id="rptItemName" placeholder="例如：虎頭鉗" /></div>
+      </div>
+      <div class="form-group">
+        <label>異常類型</label>
+        <select id="rptType" class="input" style="width:100%; padding:9px 10px;">
+          <option value="❓ 找不到／箱內無此物">❓ 找不到／箱內無此物</option>
+          <option value="🔢 實際數量與系統不符">🔢 實際數量與系統不符</option>
+          <option value="🔧 裝備損壞／待維修">🔧 裝備損壞／待維修</option>
+          <option value="📦 放錯位置／已移至他處">📦 放錯位置／已移至他處</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>現場說明（選填）</label>
+        <input type="text" id="rptNote" placeholder="例如：翻過整個 A1-2 箱只有剪刀，沒看到虎頭鉗..." />
+      </div>
+      <div class="form-group">
+        <label>回報人姓名</label>
+        <input type="text" id="rptReporter" placeholder="例如：王小明" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeReportModal()">取消</button>
+        <button class="btn btn-danger" onclick="submitIssueReport()">🚨 送出異常回報</button>
+      </div>
+    </div>
+  </div>
+
   <!-- API 連線設定視窗 -->
   <div class="modal-backdrop" id="apiModal">
     <div class="modal">
@@ -874,7 +918,7 @@
         if (el) el.classList.toggle("hidden", id !== tabName);
       });
       if (tabName === "logs") loadLogs();
-      if (tabName === "health") renderHealthTab("repair");
+      if (tabName === "health") { loadReports().then(() => renderHealthTab("reports", document.getElementById("healthPillReports"))); }
       if (tabName === "qr") generateQrCards();
     }
 
@@ -1294,6 +1338,7 @@
               <button class="btn btn-sm btn-outline" onclick="doTransaction('${safeKey}', 'return')">📥 歸還</button>
               <button class="btn btn-sm btn-accent" onclick="addToBasket('${safeKey}')">🎒 裝籃</button>
               <button class="btn btn-sm btn-info" onclick="locateItemOnMap('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🗺️ 導航</button>
+              <button class="btn btn-sm btn-danger" title="找不到或異常回報" onclick="openReportModal('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🚨 回報</button>
             </div>
           </div>
         `;
@@ -1353,8 +1398,122 @@
 
 
     // -----------------------------------------------------------------------
-    // MODULE 4: 裝備健檢中心 (效期 / 報修 / 待盤點)
+    // MODULE 4: 裝備健檢中心 (異常回報 / 效期 / 報修 / 待盤點)
     // -----------------------------------------------------------------------
+    const STORAGE_KEY_REPORTS = "scout_warehouse_reports";
+    let issueReports = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || "[]");
+
+    async function loadReports() {
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}?action=report_list`, { redirect: "follow" });
+          const json = await res.json();
+          if (json.success && Array.isArray(json.reports)) {
+            issueReports = json.reports;
+            localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(issueReports));
+          }
+        } catch (e) {}
+      } else {
+        issueReports = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || "[]");
+      }
+      const openCnt = issueReports.filter(r => !String(r.status).includes("已處理")).length;
+      const el = document.getElementById("healthReportCount");
+      if (el) el.textContent = openCnt;
+    }
+
+    function openReportModal(loc, itemName) {
+      document.getElementById("rptLoc").value = loc || "";
+      document.getElementById("rptItemName").value = itemName || "";
+      document.getElementById("rptType").value = "❓ 找不到／箱內無此物";
+      document.getElementById("rptNote").value = "";
+      document.getElementById("rptReporter").value = document.getElementById("userNameInput").value.trim() || "";
+      document.getElementById("reportModal").classList.add("show");
+    }
+
+    function closeReportModal() {
+      document.getElementById("reportModal").classList.remove("show");
+    }
+
+    async function submitIssueReport() {
+      const location = document.getElementById("rptLoc").value.trim().toUpperCase();
+      const itemName = document.getElementById("rptItemName").value.trim();
+      const issueType = document.getElementById("rptType").value;
+      const note = document.getElementById("rptNote").value.trim();
+      const reporter = document.getElementById("rptReporter").value.trim() || "童軍夥伴";
+
+      if (!itemName && !location) {
+        showToast("⚠️ 請至少填寫櫃位或器材名稱！");
+        return;
+      }
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        showToast("⏳ 正在將異常回報寫入試算表...");
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ source: "WEB_DASHBOARD", action: "report_add", location, itemName, issueType, note, reporter, user: reporter }),
+            redirect: "follow"
+          });
+          const json = await res.json();
+          showToast(json.message || "🚨 異常回報已送出！");
+          closeReportModal();
+          await loadReports();
+          renderHealthTab("reports", document.getElementById("healthPillReports"));
+          return;
+        } catch (e) {
+          showToast("❌ 後端寫入失敗，請檢查 API 設定");
+          return;
+        }
+      }
+
+      const newRpt = {
+        id: "RPT-" + Math.floor(100000 + Math.random() * 900000),
+        timestamp: new Date().toLocaleString("zh-TW"),
+        reporter, location, itemName, issueType, note, status: "🔴 待處理"
+      };
+      issueReports.unshift(newRpt);
+      localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(issueReports));
+      closeReportModal();
+      const openCnt = issueReports.filter(r => !String(r.status).includes("已處理")).length;
+      document.getElementById("healthReportCount").textContent = openCnt;
+      showToast(`🚨 [預覽] 已記錄異常回報「[${location}] ${itemName}」，可至「🩺 裝備健檢中心」追蹤！`);
+    }
+
+    async function resolveIssueReportUI(id) {
+      const user = document.getElementById("userNameInput").value.trim() || "器材組";
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ source: "WEB_DASHBOARD", action: "report_resolve", id, user }),
+            redirect: "follow"
+          });
+          const json = await res.json();
+          showToast(json.message || "✅ 已標記處理完成！");
+          await loadReports();
+          renderHealthTab("reports", document.getElementById("healthPillReports"));
+          return;
+        } catch (e) {}
+      }
+      const target = issueReports.find(r => r.id === id);
+      if (target) target.status = `✅ 已處理 (${user})`;
+      localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(issueReports));
+      renderHealthTab("reports", document.getElementById("healthPillReports"));
+      showToast(`✅ 回報 ${id} 已標記為已處理！`);
+    }
+
+    function openEditorByLocName(loc, name) {
+      const found = allItems.find(it => it.location.toUpperCase() === String(loc).toUpperCase() && it.name === name)
+        || allItems.find(it => it.name.includes(name));
+      if (found) loadIntoEditor(found.rowIdx);
+      else showToast("⚠️ 庫存表找不到對應項目，請於 CRUD 搜尋編輯。");
+    }
+
     function renderHealthTab(mode, btn) {
       if (btn) {
         document.querySelectorAll("#tab-health .pill").forEach(p => p.classList.remove("active"));
@@ -1363,13 +1522,32 @@
       const repairItems = allItems.filter(it => it.needsRepair);
       const expiryItems = allItems.filter(it => /過期|202\d/.test(it.name));
       const auditItems = allItems.filter(it => it.needsAudit && it.name);
+      const openReports = issueReports.filter(r => !String(r.status).includes("已處理")).length;
 
       document.getElementById("healthExpCount").textContent = expiryItems.length;
       document.getElementById("healthRepairCount").textContent = repairItems.length;
       document.getElementById("healthAuditCount").textContent = auditItems.length;
+      document.getElementById("healthReportCount").textContent = openReports;
 
       const box = document.getElementById("healthContent");
-      if (mode === "repair") {
+      if (mode === "reports") {
+        box.innerHTML = issueReports.length === 0 ? `<p style="color:var(--muted);">🟢 目前沒有夥伴回報異常或找不到的器材！若現場發現異常，可在任一器材卡片點「🚨 回報」。</p>` : `
+          <table><thead><tr><th>時間 / 狀態</th><th>回報人</th><th>櫃位 / 器材</th><th>問題類型與說明</th><th>器材組處理</th></tr></thead><tbody>
+          ${issueReports.map(r => {
+            const done = String(r.status).includes("已處理");
+            return `<tr style="${done ? "opacity:0.6;" : ""}">
+              <td><div style="font-size:0.78rem; color:var(--muted);">${escapeHtml(r.timestamp)}</div><span class="status-badge ${done ? "" : "out"}">${escapeHtml(r.status)}</span></td>
+              <td><strong>${escapeHtml(r.reporter)}</strong></td>
+              <td><span class="loc-badge">${escapeHtml(r.location || "未填")}</span> <strong>${escapeHtml(r.itemName)}</strong></td>
+              <td><div><strong>${escapeHtml(r.issueType)}</strong></div><div style="font-size:0.8rem; color:var(--muted);">${escapeHtml(r.note || "—")}</div></td>
+              <td>
+                <button class="btn btn-sm btn-info" onclick="openEditorByLocName('${escapeHtml(r.location)}','${escapeHtml(r.itemName)}')">✏️ 修正庫存</button>
+                ${done ? "" : `<button class="btn btn-sm btn-primary" onclick="resolveIssueReportUI('${escapeHtml(r.id)}')">✅ 結案</button>`}
+              </td>
+            </tr>`;
+          }).join("")}
+          </tbody></table>`;
+      } else if (mode === "repair") {
         box.innerHTML = repairItems.length === 0 ? `<p style="color:var(--muted);">🟢 目前沒有損壞或待修裝備。</p>` : `
           <table><thead><tr><th>櫃位</th><th>器材名稱</th><th>數量</th><th>狀態</th><th>快捷處理</th></tr></thead><tbody>
           ${repairItems.map(it => `<tr>

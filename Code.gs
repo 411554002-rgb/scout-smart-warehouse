@@ -53,7 +53,7 @@ function getInventorySheet() {
   const sheets = ss.getSheets();
   for (let i = 0; i < sheets.length; i++) {
     const sName = sheets[i].getName();
-    if (sName.indexOf("借還紀錄") !== -1 || sName.indexOf("表單回應") !== -1) continue;
+    if (sName.indexOf("借還紀錄") !== -1 || sName.indexOf("表單回應") !== -1 || sName.indexOf("異常回報") !== -1) continue;
     return sheets[i];
   }
   return sheets[0];
@@ -131,6 +131,9 @@ function doGet(e) {
       const campId = (e.parameter.campSheetId || "").trim();
       return createApiResponse(getCampScheduleData(campId), callback);
     }
+    if (action === "report_list") {
+      return createApiResponse(getAllIssueReports(), callback);
+    }
 
     return createApiResponse({ success: false, message: "未知的 action 參數" }, callback);
   } catch (err) {
@@ -154,8 +157,8 @@ function doPost(e) {
       return ContentService.createTextOutput("OK");
     }
 
-    // 1. Web 前端系統 POST API (使用 text/plain 避開 CORS 預檢)
-    if (postData.source === "WEB_DASHBOARD") {
+    // 1. Web / Mobile 前端系統 POST API (使用 text/plain 避開 CORS 預檢)
+    if (postData.source === "WEB_DASHBOARD" || postData.source === "MOBILE_APP") {
       const act = postData.action;
       const user = (postData.user || "網頁端使用者").trim();
 
@@ -184,6 +187,12 @@ function doPost(e) {
       }
       if (act === "camp_add") {
         return createApiResponse(addCampActivityRow(postData, user));
+      }
+      if (act === "report_add") {
+        return createApiResponse(addIssueReport(postData, user));
+      }
+      if (act === "report_resolve") {
+        return createApiResponse(resolveIssueReport(postData, user));
       }
       return createApiResponse({ success: false, message: "未知操作" });
     }
@@ -1372,4 +1381,89 @@ function addCampActivityRow(payload, user) {
   SpreadsheetApp.flush();
 
   return { success: true, message: `✅ 已新增活動「${activity}」至營隊細流試算表！` };
+}
+
+// =============================================================================
+// 庫房找不到 / 異常回報追蹤模組 (Issue & Missing Item Reports)
+// =============================================================================
+
+function getReportSheet() {
+  const ss = getTargetSpreadsheet();
+  if (!ss) return null;
+  let sheet = ss.getSheetByName("異常回報");
+  if (!sheet) {
+    sheet = ss.insertSheet("異常回報");
+    sheet.appendRow(["回報編號", "回報時間", "回報人", "櫃位", "器材名稱", "問題類型", "現場說明", "處理狀態"]);
+    SpreadsheetApp.flush();
+  }
+  return sheet;
+}
+
+function getAllIssueReports() {
+  const sheet = getReportSheet();
+  if (!sheet) return { success: false, message: "無法開啟異常回報工作表", reports: [] };
+  const data = sheet.getDataRange().getValues();
+  const reports = [];
+  for (let i = data.length - 1; i >= 1; i--) {
+    const r = data[i];
+    if (!r[0] && !r[4]) continue;
+    const ts = r[1] instanceof Date
+      ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), "yyyy/MM/dd HH:mm")
+      : (r[1] || "").toString();
+    reports.push({
+      rowIdx: i + 1,
+      id: (r[0] || "").toString(),
+      timestamp: ts,
+      reporter: (r[2] || "").toString(),
+      location: (r[3] || "").toString(),
+      itemName: (r[4] || "").toString(),
+      issueType: (r[5] || "").toString(),
+      note: (r[6] || "").toString(),
+      status: (r[7] || "🔴 待處理").toString()
+    });
+  }
+  return { success: true, count: reports.length, reports: reports };
+}
+
+function addIssueReport(payload, user) {
+  const sheet = getReportSheet();
+  if (!sheet) return { success: false, message: "無法寫入異常回報工作表" };
+
+  const id = "RPT-" + Math.floor(100000 + Math.random() * 900000);
+  const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy/MM/dd HH:mm");
+  const reporter = (payload.reporter || user || "團員").toString().trim();
+  const location = (payload.location || "").toString().trim().toUpperCase();
+  const itemName = (payload.itemName || "").toString().trim();
+  const issueType = (payload.issueType || "❓ 找不到／箱內無此物").toString().trim();
+  const note = (payload.note || "").toString().trim();
+
+  if (!itemName && !location) {
+    return { success: false, message: "請填寫器材名稱或櫃位！" };
+  }
+
+  sheet.appendRow([id, nowStr, reporter, location, itemName, issueType, note, "🔴 待處理"]);
+  SpreadsheetApp.flush();
+
+  return {
+    success: true,
+    message: `🚨 已成功提交回報「[${location}] ${itemName}」(${issueType})，器材組將盡快處理！`,
+    report: { id: id, timestamp: nowStr, reporter: reporter, location: location, itemName: itemName, issueType: issueType, note: note, status: "🔴 待處理" }
+  };
+}
+
+function resolveIssueReport(payload, user) {
+  const sheet = getReportSheet();
+  if (!sheet) return { success: false, message: "無法開啟異常回報工作表" };
+
+  const targetId = (payload.id || "").toString().trim();
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if ((data[i][0] || "").toString().trim() === targetId) {
+      const doneText = `✅ 已處理 (${user || "器材組"})`;
+      sheet.getRange(i + 1, 8).setValue(doneText);
+      SpreadsheetApp.flush();
+      return { success: true, message: `✅ 回報 ${targetId} 已標記為已處理！` };
+    }
+  }
+  return { success: false, message: `找不到回報編號 ${targetId}` };
 }

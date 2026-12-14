@@ -169,7 +169,7 @@
     .prog-fill.out { background: var(--danger); }
 
     .m-actions {
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     }
     .btn {
       border: none; border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; font-weight: 800;
@@ -473,6 +473,31 @@
     </nav>
   </div>
 
+  <!-- 底部滑出式「找不到／異常回報」視窗 -->
+  <div class="modal-backdrop" id="reportModal" onclick="if(event.target===this) closeMobileReport()">
+    <div class="sheet-modal">
+      <h3>🚨 找不到／異常回報</h3>
+      <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
+        箱子裡找不到東西、數量不對或損壞？直接送出給器材組處理！
+      </p>
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-bottom:8px;">
+        <input type="text" id="mrLoc" class="m-input" placeholder="櫃位 (A1-2)" />
+        <input type="text" id="mrItem" class="m-input" placeholder="器材名稱" />
+      </div>
+      <select id="mrType" class="m-input" style="margin-bottom:8px;">
+        <option value="❓ 找不到／箱內無此物">❓ 找不到／箱內無此物</option>
+        <option value="🔢 實際數量與系統不符">🔢 實際數量與系統不符</option>
+        <option value="🔧 裝備損壞／待維修">🔧 裝備損壞／待維修</option>
+        <option value="📦 放錯位置／已移至他處">📦 放錯位置／已移至他處</option>
+      </select>
+      <input type="text" id="mrNote" class="m-input" style="margin-bottom:12px;" placeholder="現場備註（例：翻過整個箱子沒看到）..." />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-outline" onclick="closeMobileReport()">取消</button>
+        <button class="btn btn-danger" onclick="submitMobileReport()">🚨 送出回報</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 底部滑出式 API 連線設定視窗 -->
   <div class="modal-backdrop" id="apiModal" onclick="if(event.target===this) closeApiModal()">
     <div class="sheet-modal">
@@ -497,6 +522,7 @@
     const STORAGE_KEY_BASKET = "scout_warehouse_basket";
     const STORAGE_KEY_CAMP_SHEET = "scout_camp_sheet_id";
     const STORAGE_KEY_CAMP_READY = "scout_camp_ext_ready";
+    const STORAGE_KEY_REPORTS = "scout_warehouse_reports";
     const STORAGE_KEY_USER = "scout_mobile_user";
 
     let allItems = [];
@@ -572,7 +598,53 @@
       closeApiModal();
       updateConnBadge();
       showToast("✅ 已儲存後端連線設定！");
-      refreshAllData();
+      function openMobileReport(loc, name) {
+      document.getElementById("mrLoc").value = loc || "";
+      document.getElementById("mrItem").value = name || "";
+      document.getElementById("mrType").value = "❓ 找不到／箱內無此物";
+      document.getElementById("mrNote").value = "";
+      document.getElementById("reportModal").classList.add("show");
+    }
+    function closeMobileReport() {
+      document.getElementById("reportModal").classList.remove("show");
+    }
+    async function submitMobileReport() {
+      const location = document.getElementById("mrLoc").value.trim().toUpperCase();
+      const itemName = document.getElementById("mrItem").value.trim();
+      const issueType = document.getElementById("mrType").value;
+      const note = document.getElementById("mrNote").value.trim();
+      const reporter = getMobileUser();
+      if (!itemName && !location) { showToast("⚠️ 請填寫櫃位或器材名稱"); return; }
+
+      const api = getApiUrl();
+      if (api) {
+        showToast("⏳ 正在送出異常回報...");
+        try {
+          const r = await fetch(api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ source: "MOBILE_APP", action: "report_add", location, itemName, issueType, note, reporter, user: reporter }),
+            redirect: "follow"
+          });
+          const j = await r.json();
+          showToast(j.message || "🚨 已送出回報！");
+          closeMobileReport();
+          return;
+        } catch (e) { showToast("❌ 後端連線失敗"); return; }
+      }
+
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || "[]");
+      list.unshift({
+        id: "RPT-" + Math.floor(100000 + Math.random() * 900000),
+        timestamp: new Date().toLocaleString("zh-TW"),
+        reporter, location, itemName, issueType, note, status: "🔴 待處理"
+      });
+      localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(list));
+      closeMobileReport();
+      showToast(`🚨 [預覽] 已回報「[${location}] ${itemName}」找不到／異常！`);
+    }
+
+    refreshAllData();
     }
     function clearApiUrl() {
       localStorage.removeItem(STORAGE_KEY_API);
@@ -717,9 +789,10 @@
             </div>
             <div class="prog-bg"><div class="prog-fill ${it.isOut ? "out" : ""}" style="width:${pct}%"></div></div>
             <div class="m-actions">
-              <button class="btn btn-primary" ${it.isOut ? "disabled style='opacity:.45'" : ""} onclick="quickTx('borrow','${sk}')">📤 借 1</button>
-              <button class="btn btn-outline" onclick="quickTx('return','${sk}')">📥 還 1</button>
-              <button class="btn btn-accent" onclick="addToMobileBasket('${sk}',1)">🎒 裝籃</button>
+              <button class="btn btn-primary" style="padding:9px 4px; font-size:0.76rem;" ${it.isOut ? "disabled style='opacity:.45'" : ""} onclick="quickTx('borrow','${sk}')">📤 借1</button>
+              <button class="btn btn-outline" style="padding:9px 4px; font-size:0.76rem;" onclick="quickTx('return','${sk}')">📥 還1</button>
+              <button class="btn btn-accent" style="padding:9px 4px; font-size:0.76rem;" onclick="addToMobileBasket('${sk}',1)">🎒 籃</button>
+              <button class="btn btn-danger" style="padding:9px 4px; font-size:0.76rem;" onclick="openMobileReport('${escapeHtml(it.location)}','${escapeHtml(it.name)}')">🚨 報</button>
             </div>
           </div>`;
       }).join("");
@@ -1070,6 +1143,52 @@
       renderMobileKpis();
       renderMobileItems();
       showToast(`✨ [預覽] 已完成整批${action === "borrow" ? "借出" : "歸還"}！`);
+    }
+
+    function openMobileReport(loc, name) {
+      document.getElementById("mrLoc").value = loc || "";
+      document.getElementById("mrItem").value = name || "";
+      document.getElementById("mrType").value = "❓ 找不到／箱內無此物";
+      document.getElementById("mrNote").value = "";
+      document.getElementById("reportModal").classList.add("show");
+    }
+    function closeMobileReport() {
+      document.getElementById("reportModal").classList.remove("show");
+    }
+    async function submitMobileReport() {
+      const location = document.getElementById("mrLoc").value.trim().toUpperCase();
+      const itemName = document.getElementById("mrItem").value.trim();
+      const issueType = document.getElementById("mrType").value;
+      const note = document.getElementById("mrNote").value.trim();
+      const reporter = getMobileUser();
+      if (!itemName && !location) { showToast("⚠️ 請填寫櫃位或器材名稱"); return; }
+
+      const api = getApiUrl();
+      if (api) {
+        showToast("⏳ 正在送出異常回報...");
+        try {
+          const r = await fetch(api, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ source: "MOBILE_APP", action: "report_add", location, itemName, issueType, note, reporter, user: reporter }),
+            redirect: "follow"
+          });
+          const j = await r.json();
+          showToast(j.message || "🚨 已送出回報！");
+          closeMobileReport();
+          return;
+        } catch (e) { showToast("❌ 後端連線失敗"); return; }
+      }
+
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || "[]");
+      list.unshift({
+        id: "RPT-" + Math.floor(100000 + Math.random() * 900000),
+        timestamp: new Date().toLocaleString("zh-TW"),
+        reporter, location, itemName, issueType, note, status: "🔴 待處理"
+      });
+      localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(list));
+      closeMobileReport();
+      showToast(`🚨 [預覽] 已回報「[${location}] ${itemName}」找不到／異常！`);
     }
 
     refreshAllData();
